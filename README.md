@@ -8,41 +8,41 @@
 
 DevPath AI transforms YouTube programming tutorials into interactive, structured learning experiences powered by OpenAI GPT-4o-mini. Extract concepts, generate summaries, take AI-powered quizzes, and visualize learning paths—all from a single YouTube link.
 
-## 🌟 Features
+##  Features
 
-### 📚 Tutorial Modules
+###  Tutorial Modules
 - **YouTube Video Analysis**: Paste any YouTube programming tutorial link
 - **AI-Powered Summaries**: Automatic extraction of key concepts and learning points
 - **Interactive Chat**: Ask questions about the video content with AI mentor
 - **Markdown Support**: Rich formatted summaries with code blocks and syntax highlighting
 
-### 🧠 AI-Powered Quizzes
+###  AI-Powered Quizzes
 - **Dynamic Quiz Generation**: AI creates multiple-choice questions from video content
 - **Adaptive Length**: Choose between Quick (3Q), Standard (5Q), Deep Dive (10Q), or Full Quiz
 - **Real-time Feedback**: Instant explanations for correct and incorrect answers
 - **Progress Tracking**: Dashboard with analytics, average scores, and progress charts
 - **Quiz History**: Track all attempts with pass/fail status
 
-### 🗺️ Concept Graphs
+###  Concept Graphs
 - **Visual Learning Roadmaps**: Interactive flowcharts with 15-20 nodes
 - **Comprehensive Coverage**: Prerequisites, fundamentals, practical applications, best practices
 - **Decision Points**: Branching paths for different learning approaches
 - **Export Options**: Download graphs as PNG or SVG
 
-### 📊 Dashboard & Analytics
+###  Dashboard & Analytics
 - **Structured Lessons**: Organized view of all analyzed tutorials
 - **Category Management**: Auto-categorization of tutorials by topic
 - **Performance Metrics**: Track quizzes taken, average scores, and pass rates
 - **Progress Visualization**: Line charts showing improvement over time
 
-### 🎨 Modern UI/UX
+###  Modern UI/UX
 - **Glassmorphism Design**: Beautiful, modern interface with blur effects
 - **Dark Mode**: Eye-friendly dark theme throughout
 - **Responsive Layout**: Works seamlessly on desktop and mobile
 - **Smooth Animations**: Framer Motion powered transitions
 - **Accessibility**: WCAG compliant with proper ARIA labels
 
-## 🚀 Tech Stack
+##  Tech Stack
 
 ### Frontend
 - **Framework**: React 18.3.1 with TypeScript
@@ -62,7 +62,7 @@ DevPath AI transforms YouTube programming tutorials into interactive, structured
 - **Database**: In-memory storage with JSON persistence
 - **CORS**: Enabled for cross-origin requests
 
-## 📦 Installation
+##  Installation
 
 ### Prerequisites
 - Node.js (v16 or higher)
@@ -100,7 +100,7 @@ npm run dev
 
 Frontend will run on `http://localhost:8080`
 
-## 🔧 Configuration
+##  Configuration
 
 ### Environment Variables
 
@@ -117,7 +117,7 @@ PORT=5000
 3. Create a new API key
 4. Add it to your `.env` file
 
-## 📖 Usage Guide
+##  Usage Guide
 
 ### 1. Analyze a YouTube Tutorial
 1. Open the application at `http://localhost:8080`
@@ -145,7 +145,7 @@ PORT=5000
 3. Type your question about the video content
 4. Get instant AI-powered answers with context
 
-## 🏗️ Project Structure
+##  Project Structure
 
 ```
 YTB/
@@ -190,7 +190,7 @@ YTB/
 └── README.md                    # This file
 ```
 
-## 🔌 API Endpoints
+##  API Endpoints
 
 ### Tutorial Modules
 
@@ -264,7 +264,7 @@ Content-Type: application/json
 }
 ```
 
-## 🎨 UI Components
+##  UI Components
 
 ### Custom Components
 - **TutorialModules**: Video analysis and AI chat interface
@@ -280,7 +280,7 @@ Content-Type: application/json
 - Progress, Radio Group, Select, Slider
 - Tabs, Toast, Tooltip, and more
 
-## 🧪 Testing
+##  Testing
 
 ```bash
 # Run tests
@@ -290,7 +290,7 @@ npm test
 npm run test:watch
 ```
 
-## 🏗️ Build for Production
+##  Build for Production
 
 ### Frontend
 ```bash
@@ -307,7 +307,7 @@ cd backend
 npm start
 ```
 
-## 🐛 Known Issues & Fixes
+##  Known Issues & Fixes
 
 ### Issue: Quizzes Not Loading
 **Solution**: Backend was looking for `mod.quiz` instead of `mod.content.quiz`. Fixed in latest version.
@@ -318,19 +318,19 @@ npm start
 ### Issue: Data Persisting Between Sessions
 **Solution**: Implemented fresh start data management - data clears on server restart.
 
-## 🔄 Recent Updates
+##  Recent Updates
 
 ### v1.0.0 (Latest)
-- ✅ Fixed 27 diagnostic issues (accessibility, code quality)
-- ✅ Added `type="button"` to all buttons
-- ✅ Converted 25+ inline styles to Tailwind classes
-- ✅ Fixed quiz endpoint bug (`mod.content.quiz`)
-- ✅ Enhanced concept graphs (15-20 nodes)
-- ✅ Implemented fresh start data management
-- ✅ Added comprehensive quiz dashboard with analytics
-- ✅ Fixed sidebar menu click issues
+-  Fixed 27 diagnostic issues (accessibility, code quality)
+-  Added `type="button"` to all buttons
+-  Converted 25+ inline styles to Tailwind classes
+-  Fixed quiz endpoint bug (`mod.content.quiz`)
+-  Enhanced concept graphs (15-20 nodes)
+-  Implemented fresh start data management
+-  Added comprehensive quiz dashboard with analytics
+-  Fixed sidebar menu click issues
 
-## 🤝 Contributing
+##  Contributing
 
 Contributions are welcome! Please follow these steps:
 
@@ -340,16 +340,16 @@ Contributions are welcome! Please follow these steps:
 4. Push to the branch (`git push origin feature/AmazingFeature`)
 5. Open a Pull Request
 
-## 📝 License
+##  License
 
 This project is licensed under the ISC License.
 
-## 👨‍💻 Author
+##  Author
 
 **Shashank Tandan**
 - GitHub: [@shashank-tandan21](https://github.com/shashank-tandan21)
 
-## 🙏 Acknowledgments
+##  Acknowledgments
 
 - OpenAI for GPT-4o-mini API
 - shadcn/ui for beautiful UI components
@@ -357,11 +357,11 @@ This project is licensed under the ISC License.
 - React Flow for interactive diagrams
 - Tailwind CSS for styling utilities
 
-## 📧 Support
+##  Support
 
 For support, email or open an issue on GitHub.
 
-## 🗺️ Roadmap
+##  Roadmap
 
 - [ ] User authentication and profiles
 - [ ] Cloud storage integration
@@ -374,4 +374,4 @@ For support, email or open an issue on GitHub.
 
 ---
 
-Made with ❤️ by Shashank Tandan
+Made by Shashank Tandan
