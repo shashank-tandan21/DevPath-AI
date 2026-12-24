@@ -1,429 +1,180 @@
-# DevPath AI - YouTube Tutorial Learning Platform
+<div align="center">
 
-![DevPath AI](https://img.shields.io/badge/DevPath-AI-blue)
-![License](https://img.shields.io/badge/license-ISC-green)
-![React](https://img.shields.io/badge/React-18.3.1-61DAFB?logo=react)
-![Python](https://img.shields.io/badge/Python-FastAPI-3776AB?logo=python)
-![TypeScript](https://img.shields.io/badge/TypeScript-5.8.3-3178C6?logo=typescript)
+<img src="logo/devpath-logo.svg" alt="DevPath AI logo" width="96">
 
-DevPath AI transforms YouTube programming tutorials into interactive, structured learning experiences powered by OpenAI GPT-4o-mini. Extract concepts, generate summaries, take AI-powered quizzes, and visualize learning paths—all from a single YouTube link.
+# DevPath AI
 
-##  Features
+**Turn a YouTube tutorial or a PDF into a lesson you can read, practise and ask questions about.**
 
-###  Tutorial Modules
-- **YouTube Video Analysis**: Paste any YouTube programming tutorial link
-- **AI-Powered Summaries**: Automatic extraction of key concepts and learning points
-- **Interactive Chat**: Ask questions about the video content with AI mentor
-- **Markdown Support**: Rich formatted summaries with code blocks and syntax highlighting
+![React 18](https://img.shields.io/badge/React-18-2f4bff?logo=react&logoColor=white)
+![TypeScript 5](https://img.shields.io/badge/TypeScript-5-2f4bff?logo=typescript&logoColor=white)
+![Python 3.11+](https://img.shields.io/badge/Python-3.11+-2f4bff?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-2f4bff?logo=fastapi&logoColor=white)
 
-###  AI-Powered Quizzes
-- **Dynamic Quiz Generation**: AI creates multiple-choice questions from video content
-- **Adaptive Length**: Choose between Quick (3Q), Standard (5Q), Deep Dive (10Q), or Full Quiz
-- **Real-time Feedback**: Instant explanations for correct and incorrect answers
-- **Progress Tracking**: Dashboard with analytics, average scores, and progress charts
-- **Quiz History**: Track all attempts with pass/fail status
+[Features](#features) · [Get started](#get-started) · [Settings](#settings) · [How it works](#how-it-works) · [Deploy](DEPLOY.md)
 
-###  Concept Graphs
-- **Visual Learning Roadmaps**: Interactive flowcharts with 15-20 nodes
-- **Comprehensive Coverage**: Prerequisites, fundamentals, practical applications, best practices
-- **Decision Points**: Branching paths for different learning approaches
-- **Export Options**: Download graphs as PNG or SVG
+</div>
 
-###  Dashboard & Analytics
-- **Structured Lessons**: Organized view of all analyzed tutorials
-- **Category Management**: Auto-categorization of tutorials by topic
-- **Performance Metrics**: Track quizzes taken, average scores, and pass rates
-- **Progress Visualization**: Line charts showing improvement over time
+![The DevPath AI landing page, with a video turning into a summary, a quiz, coding tasks and a concept graph](docs/screenshots/landing.webp)
 
-###  Modern UI/UX
-- **Glassmorphism Design**: Beautiful, modern interface with blur effects
-- **Colour-coded lessons**: Learn, Quiz, Code, Graph and Ask AI each have their own bright colour
-- **Responsive Layout**: Works seamlessly on desktop and mobile
-- **Smooth Animations**: Framer Motion powered transitions
-- **Accessibility**: WCAG compliant with proper ARIA labels
+## Features
 
-##  Tech Stack
+- **Lessons from videos and PDFs.** Paste a YouTube link or upload a PDF of up to 25 MB, and get a written summary.
+- **Quizzes.** Choose how many questions to answer, and see an explanation after each one.
+- **Coding tasks.** Programming lessons come with small tasks, an editor, hints and an AI mentor that can see your code.
+- **Concept graph.** See what to learn first and what builds on it. Open a box for a simple explanation, smaller topics and related videos.
+- **Ask AI.** Ask about the video or PDF. Answers about a PDF tell you which pages they came from.
+- **Video suggestions.** Find more videos on any concept in Hindi, Hinglish or English.
+- **Your own storage.** Sign in with Google, and your lessons are saved in your own Google Drive.
 
-### Frontend
-- **Framework**: React 18.3.1 with TypeScript
-- **Build Tool**: Vite 5.4.19
-- **Styling**: Tailwind CSS 3.4.17 with custom animations
-- **UI Components**: Radix UI primitives + shadcn/ui
-- **Animations**: Framer Motion 12.35.0
-- **Charts**: Recharts 2.15.4
-- **Routing**: React Router DOM 6.30.1
-- **Markdown**: React Markdown with remark-gfm
-- **Flow Diagrams**: XYFlow React 12.10.1
+## Screenshots
 
-### Backend
-- **Runtime**: Python with FastAPI
-- **AI**: OpenAI API (GPT-4o-mini)
-- **Transcript Extraction**: youtube-transcript-api, with yt-dlp and Whisper when there are no captions
-- **Database**: In-memory storage with JSON persistence
-- **CORS**: Enabled for cross-origin requests
+| Learn | Quiz |
+| :---: | :---: |
+| ![A lesson with the video, learning goals and a written summary](frontend/public/screens/learn.webp) | ![A quiz question with the right answer marked](frontend/public/screens/quiz.webp) |
+| **Code** | **Graph** |
+| ![A coding task with the editor and the AI mentor](frontend/public/screens/code.webp) | ![A graph of how the ideas in a lesson connect](frontend/public/screens/graph.webp) |
 
-##  Installation
+**Dashboard**
 
-### Prerequisites
-- Python 3.11 or higher (backend)
-- Node.js 18 or higher (frontend)
-- npm or yarn
-- OpenAI API Key
+![The dashboard, with the last opened lesson and all saved lessons](docs/screenshots/dashboard.webp)
 
-### Clone Repository
+## Get started
+
+You need [Python 3.11+](https://www.python.org/downloads/), [Node.js 20+](https://nodejs.org/) and one AI key. The key can be from [OpenAI](https://platform.openai.com/api-keys), or from [FreeLLMAPI](https://github.com/tashfeenahmed/freellmapi), a free app that runs on your computer.
+
+**1. Get the code**
+
 ```bash
-git clone https://github.com/shashank-tandan21/AI.git
-cd AI/YTB
+git clone https://github.com/shashank-tandan21/DevPath-AI.git
+cd DevPath-AI
 ```
 
-### Backend Setup
+**2. Install the backend**
+
 ```bash
 cd backend
 python -m venv .venv
-
-# Windows
-.venv\Scripts\activate
-# macOS and Linux
-source .venv/bin/activate
-
+.venv\Scripts\activate          # macOS and Linux: source .venv/bin/activate
 pip install -r requirements.txt
+```
 
-# Create .env file
-echo "OPENAI_API_KEY=your_openai_api_key_here" > .env
+**3. Add your key**
 
-# Start backend server
+Create a file called `.env` in the `backend` folder:
+
+```env
+OPENAI_API_KEY=your-key
+```
+
+**4. Start the backend**
+
+```bash
 python main.py
 ```
 
-Backend will run on `http://localhost:5000`
+**5. Start the website** in a second terminal, from the `DevPath-AI` folder
 
-### Frontend Setup
 ```bash
 cd frontend
 npm install
-
-# Start development server
 npm run dev
 ```
 
-Frontend will run on `http://localhost:8080`
+Open **http://localhost:8080** and paste a video link.
 
-##  Configuration
+Without Google keys, the app runs without sign-in and keeps lessons in `backend/data`. To turn on Google sign-in and Drive, follow step 1 of [DEPLOY.md](DEPLOY.md).
 
-### Environment Variables
+## Settings
 
-Create a `.env` file in the `backend` directory:
+Only `OPENAI_API_KEY` is required. Everything goes in `backend/.env`, which Git ignores. Never commit it.
 
-```env
-OPENAI_API_KEY=sk-your-openai-api-key
-PORT=5000
+| Setting | What it does |
+| --- | --- |
+| `OPENAI_API_KEY` | Writes lessons and answers questions. A key starting with `freellmapi-` uses FreeLLMAPI on your computer, which picks a free model by itself. |
+| `GEMINI_API_KEY` | Lets Gemini choose the suggested videos, and nothing else. Without it, simple rules rank them. |
+| `GOOGLE_CLIENT_ID`<br>`GOOGLE_CLIENT_SECRET` | Turn on Google sign-in and saving to Google Drive. |
 
-# A key that starts with freellmapi- needs nothing more: the app finds FreeLLMAPI on this computer
-# and always lets it choose whichever model is free (auto).
+<details>
+<summary><b>More settings</b></summary>
 
-# Only for other OpenAI-compatible services
-OPENAI_BASE_URL=https://your-service.example/v1
-OPENAI_MODEL=the-model-name
+| Setting | What it does | Default |
+| --- | --- | --- |
+| `OPENAI_BASE_URL`<br>`OPENAI_MODEL` | Use another OpenAI-compatible service | OpenAI, `gpt-4o-mini` |
+| `GEMINI_MODEL` | The Gemini model that picks videos | `gemini-flash-lite-latest` |
+| `APP_URL` | The address people open in their browser | `http://localhost:8080` |
+| `FIREBASE_PROJECT_ID` | Your Firebase project. Change `frontend/src/lib/firebase.ts` too. | `devpath-21` |
+| `LESSONS_PER_DAY`<br>`QUESTIONS_PER_DAY` | Daily limits for each signed-in person | `5` and `100` |
+| `QDRANT_URL`<br>`QDRANT_API_KEY` | A Qdrant server for PDF search | Runs inside the backend |
+| `QDRANT_MODEL`<br>`QDRANT_MODEL_SIZE` | A search model that Qdrant Cloud runs, and its dimensions | Runs on your computer |
 
-# Optional: lets Gemini choose the suggested YouTube videos. Used for nothing else.
-GEMINI_API_KEY=your-gemini-key
+The first PDF downloads a free search model (220 MB) that understands English and Hindi.
 
-# Optional: a Qdrant server for PDF pages. Without it, Qdrant runs inside the backend and saves to backend/data/qdrant.
-QDRANT_URL=https://your-cluster.example:6333
-QDRANT_API_KEY=your-qdrant-key
-# A search model that Qdrant Cloud runs, and its dimensions. Needed on servers with little memory.
-QDRANT_MODEL=sentence-transformers/all-minilm-l6-v2
-QDRANT_MODEL_SIZE=384
+</details>
 
-# Google sign-in. Each person's lessons are then kept in their own Google Drive. See DEPLOY.md.
-GOOGLE_CLIENT_ID=your-client-id
-GOOGLE_CLIENT_SECRET=your-client-secret
-APP_URL=http://localhost:8080
-# Only needed if you use another Firebase project. Change frontend/src/lib/firebase.ts too.
-FIREBASE_PROJECT_ID=devpath-21
+## How it works
 
-# Daily limits for each signed-in person
-LESSONS_PER_DAY=5
-QUESTIONS_PER_DAY=100
+```mermaid
+flowchart LR
+    A[Video or PDF] --> B[Plan]
+    B --> C[Write the summary, quiz,<br>graph and coding tasks]
+    C --> D{Check}
+    D -- problems found --> E[Rewrite those parts]
+    E --> D
+    D -- all good --> F[Save]
 ```
 
-### PDF search
-The text of every uploaded PDF is stored in [Qdrant](https://qdrant.tech/) page by page. It's used to link each concept in the graph to its page, and to answer questions from the right pages. The PDF file itself is kept in `backend/data/uploads`.
+1. **Read.** The backend gets the video's captions or the PDF's text. If a video has no captions, it tries to transcribe the audio, then falls back to the title and description and says so in the lesson.
+2. **Plan and write.** An AI agent plans the lesson, then writes its parts at the same time.
+3. **Check.** Each part is checked against fixed rules and the source. Parts with problems are rewritten.
+4. **Save.** The lesson goes to the person's Google Drive, or to your computer when sign-in is off.
 
-The first PDF downloads a free search model (220 MB) to `backend/.models`. It runs on your own computer and understands English and Hindi. It needs about 700 MB of memory, so on a small server set `QDRANT_MODEL` to let Qdrant Cloud run a model instead.
+| Part | Built with |
+| --- | --- |
+| Website | React, TypeScript, Vite, Tailwind CSS, shadcn/ui, React Flow, Monaco Editor |
+| Backend | Python, FastAPI |
+| AI | Any OpenAI-compatible service, plus Gemini for video suggestions |
+| PDF search | Qdrant |
+| Sign-in and storage | Google, Firebase Authentication, Google Drive |
 
-### OpenAI API Key
-1. Sign up at [OpenAI Platform](https://platform.openai.com/)
-2. Navigate to API Keys section
-3. Create a new API key
-4. Add it to your `.env` file
+## Project structure
 
-##  Usage Guide
-
-### 1. Analyze a YouTube Tutorial
-1. Open the application at `http://localhost:8080`
-2. Navigate to "Tutorial Modules"
-3. Paste a YouTube programming tutorial URL
-4. Click "Analyze with AI"
-5. Wait for AI to process the video (10-30 seconds)
-
-### 2. Take a Quiz
-1. Select a lesson from the sidebar
-2. Click "Quizzes" in the secondary menu
-3. Choose quiz length (Quick, Standard, Deep Dive, or Full)
-4. Answer questions with instant feedback
-5. Review explanations and track your score
-
-### 3. View Concept Graph
-1. Select a lesson from the sidebar
-2. Click "Concept Graph" in the secondary menu
-3. Explore the interactive learning roadmap
-4. Download as PNG or SVG for offline reference
-
-### 4. Chat with AI Mentor
-1. Select a lesson from the sidebar
-2. Click "Ask Question" in the AI Mentor section
-3. Type your question about the video content
-4. Get instant AI-powered answers with context
-
-##  Project Structure
-
-```
-YTB/
+```text
+DevPath-AI/
 ├── backend/
-│   ├── agent/
-│   │   ├── lesson_agent.py      # Plans, writes, checks and fixes a lesson
-│   │   ├── checks.py            # Rules every lesson must pass
-│   │   ├── concepts.py          # Explains a concept and finds videos for it
-│   │   ├── video.py             # Reads YouTube videos
-│   │   ├── document.py          # Reads PDFs
-│   │   ├── library.py           # Stores PDF pages in Qdrant and searches them
-│   │   └── ai.py                # Talks to the AI service
-│   ├── data/
-│   │   ├── modules.json         # Tutorial modules storage
-│   │   └── quiz_attempts.json   # Quiz history storage
-│   ├── tests/
-│   ├── .env                     # Environment variables
-│   ├── main.py                  # FastAPI server and API routes
-│   ├── google_auth.py           # Google sign-in
-│   ├── firebase_auth.py         # Verifies Firebase sign-ins
-│   ├── drive.py                 # Reads and writes files in Google Drive
-│   ├── stores.py                # Keeps lessons in Drive, or on this computer
-│   ├── storage.py               # Saves lessons to JSON files
-│   └── requirements.txt
-│
+│   ├── main.py          Server and API routes
+│   ├── agent/           Plans, writes and checks lessons
+│   ├── google_auth.py   Google sign-in
+│   ├── firebase_auth.py Verifies who signed in
+│   ├── drive.py         Google Drive files
+│   └── tests/
 ├── frontend/
-│   ├── src/
-│   │   ├── components/
-│   │   │   ├── dashboard/
-│   │   │   │   ├── TutorialModules.tsx
-│   │   │   │   ├── QuizView.tsx
-│   │   │   │   ├── ProjectFlowchart.tsx
-│   │   │   │   ├── StructuredLessonsDashboard.tsx
-│   │   │   │   └── GuidedCodingView.tsx
-│   │   │   ├── landing/         # Landing page components
-│   │   │   └── ui/              # Reusable UI components
-│   │   ├── pages/
-│   │   │   ├── Home.tsx         # Main dashboard
-│   │   │   ├── Index.tsx        # Landing page
-│   │   │   └── Auth.tsx         # Authentication
-│   │   ├── hooks/               # Custom React hooks
-│   │   ├── lib/                 # Utility functions
-│   │   ├── App.tsx
-│   │   └── main.tsx
-│   ├── public/
-│   ├── index.html
-│   └── package.json
-│
-├── FEATURE_STATUS.md            # Feature implementation status
-└── README.md                    # This file
+│   └── src/
+│       ├── pages/       Landing, sign-in, lessons and privacy
+│       ├── components/  Lesson, quiz, code and graph views
+│       └── lib/         Helpers and API calls
+├── docs/screenshots/
+└── logo/
 ```
 
-##  API Endpoints
-
-### Tutorial Modules
-
-#### Analyze Video
-```http
-POST /api/tutorial-modules/analyze-video
-Content-Type: application/json
-
-{
-  "videoUrl": "https://youtube.com/watch?v=..."
-}
-```
-
-#### Get All Modules
-```http
-GET /api/tutorial-modules
-```
-
-#### Get Module by ID
-```http
-GET /api/tutorial-modules/:id
-```
-
-#### Delete Module
-```http
-DELETE /api/tutorial-modules/:id
-```
-
-### Quizzes
-
-#### Get Quiz for Module
-```http
-GET /api/tutorial-modules/:id/quiz
-```
-
-#### Submit Quiz Attempt
-```http
-POST /api/tutorial-modules/:id/quiz/attempt
-Content-Type: application/json
-
-{
-  "score": 8,
-  "totalQuestions": 10,
-  "passed": true
-}
-```
-
-#### Get All Quiz Attempts
-```http
-GET /api/tutorial-modules/quiz/attempts
-```
-
-### Concept Graph
-
-#### Get Concept Graph
-```http
-GET /api/tutorial-modules/:id/graph
-```
-
-### AI Chat
-
-#### Ask Question
-```http
-POST /api/tutorial-modules/ask-video-question
-Content-Type: application/json
-
-{
-  "videoUrl": "https://youtube.com/watch?v=...",
-  "question": "What is the main concept?",
-  "chatHistory": []
-}
-```
-
-##  UI Components
-
-### Custom Components
-- **TutorialModules**: Video analysis and AI chat interface
-- **QuizView**: Interactive quiz with real-time feedback
-- **ProjectFlowchart**: Visual concept graph with React Flow
-- **StructuredLessonsDashboard**: Organized lesson overview
-- **GuidedCodingView**: Code practice interface
-
-### UI Library (shadcn/ui)
-- Accordion, Alert Dialog, Avatar, Badge
-- Button, Card, Checkbox, Dialog
-- Dropdown Menu, Form, Input, Label
-- Progress, Radio Group, Select, Slider
-- Tabs, Toast, Tooltip, and more
-
-##  Testing
+## Tests
 
 ```bash
-# Backend (in backend/, with the venv active)
+# In backend, with the virtual environment active
 python -m pytest
 
-# Frontend (in frontend/)
+# In frontend
 npm test
-
-# Run tests in watch mode
-npm run test:watch
 ```
 
-##  Build for Production
+## More documentation
 
-### Frontend
-```bash
-cd frontend
-npm run build
-```
+- [DEPLOY.md](DEPLOY.md): set up Google sign-in and put the app online for free
+- [API_DOCUMENTATION.md](API_DOCUMENTATION.md): the backend's API
+- [CONTRIBUTING.md](CONTRIBUTING.md): how to contribute
 
-Build output will be in `frontend/dist/`
+## License
 
-### Backend
-The backend runs with Python:
-```bash
-cd backend
-python main.py
-```
+ISC
 
-##  Known Issues & Fixes
-
-### Issue: Quizzes Not Loading
-**Solution**: Backend was looking for `mod.quiz` instead of `mod.content.quiz`. Fixed in latest version.
-
-### Issue: Sidebar Menu Not Working
-**Solution**: Added `e.stopPropagation()` to prevent event bubbling. Fixed in latest version.
-
-### Issue: Data Persisting Between Sessions
-**Solution**: Implemented fresh start data management - data clears on server restart.
-
-##  Recent Updates
-
-### v1.0.0 (Latest)
--  Fixed 27 diagnostic issues (accessibility, code quality)
--  Added `type="button"` to all buttons
--  Converted 25+ inline styles to Tailwind classes
--  Fixed quiz endpoint bug (`mod.content.quiz`)
--  Enhanced concept graphs (15-20 nodes)
--  Implemented fresh start data management
--  Added comprehensive quiz dashboard with analytics
--  Fixed sidebar menu click issues
-
-##  Contributing
-
-Contributions are welcome! Please follow these steps:
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/AmazingFeature`)
-3. Commit your changes (`git commit -m 'Add some AmazingFeature'`)
-4. Push to the branch (`git push origin feature/AmazingFeature`)
-5. Open a Pull Request
-
-##  License
-
-This project is licensed under the ISC License.
-
-##  Author
-
-**Shashank Tandan**
-- GitHub: [@shashank-tandan21](https://github.com/shashank-tandan21)
-
-##  Acknowledgments
-
-- OpenAI for GPT-4o-mini API
-- shadcn/ui for beautiful UI components
-- Radix UI for accessible primitives
-- React Flow for interactive diagrams
-- Tailwind CSS for styling utilities
-
-##  Support
-
-For support, email or open an issue on GitHub.
-
-##  Roadmap
-
-- [x] Google sign-in, with lessons kept in each person's Google Drive
-- [ ] Cloud storage integration
-- [ ] Collaborative learning features
-- [ ] Mobile app (React Native)
-- [ ] Video bookmarking and notes
-- [ ] Spaced repetition system
-- [ ] Community-shared learning paths
-- [ ] Integration with more video platforms
-
----
-
-Made by Shashank Tandan
+Made by [Shashank Tandan](https://github.com/shashank-tandan21) and [contributors](https://github.com/shashank-tandan21/DevPath-AI/graphs/contributors).

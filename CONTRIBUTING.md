@@ -22,8 +22,8 @@ By participating in this project, you agree to maintain a respectful and inclusi
    ```bash
    # Click the "Fork" button on GitHub
    # Then clone your fork
-   git clone https://github.com/YOUR_USERNAME/AI.git
-   cd AI/YTB
+   git clone https://github.com/YOUR_USERNAME/DevPath-AI.git
+   cd DevPath-AI
    ```
 
 2. **Install Dependencies**
