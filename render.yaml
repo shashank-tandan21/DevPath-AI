@@ -1,20 +1,38 @@
 services:
   - type: web
     name: ytb2-backend
-    env: node
+    env: python
     plan: free
     region: oregon
     rootDir: backend
-    buildCommand: npm install
-    startCommand: node server.js
+    buildCommand: pip install -r requirements.txt
+    startCommand: python main.py
     envVars:
-      - key: NODE_VERSION
-        value: 20
+      - key: PYTHON_VERSION
+        value: 3.13.11
       - key: PORT
         value: 5000
+      # Render asks for the values below. DEPLOY.md explains where to get them.
+      - key: APP_URL
+        sync: false
+      - key: GOOGLE_CLIENT_ID
+        sync: false
+      - key: GOOGLE_CLIENT_SECRET
+        sync: false
       - key: OPENAI_API_KEY
-        sync: false # User must set this in the Render dashboard
-      - key: DATABASE_URL
-        value: "sqlite:///./devpath_dev.db"
-      - key: JWT_SECRET_KEY
-        generateValue: true
+        sync: false
+      - key: OPENAI_BASE_URL
+        sync: false
+      - key: OPENAI_MODEL
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: QDRANT_URL
+        sync: false
+      - key: QDRANT_API_KEY
+        sync: false
+      # The search model runs on Qdrant Cloud: it doesn't fit in a free server's memory
+      - key: QDRANT_MODEL
+        sync: false
+      - key: QDRANT_MODEL_SIZE
+        sync: false

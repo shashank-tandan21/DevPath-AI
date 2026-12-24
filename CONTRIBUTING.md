@@ -9,11 +9,12 @@ By participating in this project, you agree to maintain a respectful and inclusi
 ## 🚀 Getting Started
 
 ### Prerequisites
-- Node.js (v16 or higher)
+- Python 3.11 or higher
+- Node.js 18 or higher
 - npm or yarn
 - Git
 - OpenAI API Key
-- Basic knowledge of React, TypeScript, and Express.js
+- Basic knowledge of React, TypeScript, and FastAPI
 
 ### Setting Up Development Environment
 
@@ -29,7 +30,9 @@ By participating in this project, you agree to maintain a respectful and inclusi
    ```bash
    # Backend
    cd backend
-   npm install
+   python -m venv .venv
+   .venv\Scripts\activate   # macOS and Linux: source .venv/bin/activate
+   pip install -r requirements.txt
    
    # Frontend
    cd ../frontend
@@ -47,7 +50,8 @@ By participating in this project, you agree to maintain a respectful and inclusi
    ```bash
    # Terminal 1 - Backend
    cd backend
-   npm start
+   .venv\Scripts\activate   # macOS and Linux: source .venv/bin/activate
+   python main.py
    
    # Terminal 2 - Frontend
    cd frontend

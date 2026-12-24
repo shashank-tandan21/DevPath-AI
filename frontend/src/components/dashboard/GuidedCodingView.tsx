@@ -1,15 +1,17 @@
-import { useState, useCallback, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 import Editor from '@monaco-editor/react';
-import {
-    Lightbulb, CheckCircle, ChevronRight, ChevronLeft,
-    Code2, MessageSquare, Loader, Send, Play, Loader2
-} from 'lucide-react';
-import ReactMarkdown from 'react-markdown';
-import remarkGfm from 'remark-gfm';
+import { Check, ChevronLeft, ChevronRight, Lightbulb, Loader2, Play } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import type { ChatMessage } from '@/lib/askLesson';
+import ChatPanel from './ChatPanel';
+import { api } from '@/lib/api';
+
+const fileExtensions: Record<string, string> = {
+    python: 'py', javascript: 'js', typescript: 'ts', java: 'java', html: 'html', css: 'css',
+};
 
 interface GuidedCodingViewProps {
     moduleId: string | null;
-    onBack: () => void;
 }
 
 const mockEvaluateStep = async (code: string, scaffold: string): Promise<{ passed: boolean; feedback: string }> => {
@@ -18,40 +20,37 @@ const mockEvaluateStep = async (code: string, scaffold: string): Promise<{ passe
     return {
         passed: hasContent,
         feedback: hasContent
-            ? `✅ Looks good! Your implementation passes the basic static checks.`
-            : `❌ Your code still has unimplemented parts. Please complete the implementation and try again.`,
+            ? `Marked as done. This only checks that you changed the starter code. It doesn't run your code, so ask the mentor if you want a review.`
+            : `This still looks like the starter code. Finish the task and check again.`,
     };
 };
 
-export default function GuidedCodingView({ moduleId, onBack }: GuidedCodingViewProps) {
+export default function GuidedCodingView({ moduleId }: GuidedCodingViewProps) {
     const [session, setSession] = useState<any>(null);
     const [isLoading, setIsLoading] = useState(true);
 
     const [currentStep, setCurrentStep] = useState(0);
-    const [code, setCode] = useState('');
+    const [drafts, setDrafts] = useState<Record<number, string>>({}); // typed code, by task
     const [hintLevel, setHintLevel] = useState(0);
     const [isEvaluating, setIsEvaluating] = useState(false);
     const [stepPassed, setStepPassed] = useState(false);
     const [feedback, setFeedback] = useState('');
-    const [messages, setMessages] = useState<any[]>([]);
-    const [userInput, setUserInput] = useState('');
+    const [messages, setMessages] = useState<ChatMessage[]>([]);
     const [completedSteps, setCompletedSteps] = useState<number[]>([]);
     const [isChatting, setIsChatting] = useState(false);
-    const [moduleUrl, setModuleUrl] = useState<string | null>(null);
 
     useEffect(() => {
         if (!moduleId) return;
         setIsLoading(true);
-        fetch(`/api/tutorial-modules/${moduleId}`)
+        api(`/api/tutorial-modules/${moduleId}`)
             .then(res => res.json())
             .then(mod => {
-                setModuleUrl(mod.source_url);
                 const rawTasks = mod.content?.practice_tasks || [];
 
                 const dynamicSession = {
                     project: `Practice: ${mod.title}`,
                     description: mod.description || "Guided practice tasks for this module.",
-                    language: mod.content?.starter_code_language || mod.content?.primary_language || 'javascript',
+                    language: (mod.content?.starter_code_language || mod.content?.primary_language || 'javascript').toLowerCase(),
                     totalSteps: rawTasks.length > 0 ? rawTasks.length : 1,
                     steps: rawTasks.length > 0 ? rawTasks.map((pt: any, i: number) => ({
                         id: i + 1,
@@ -71,10 +70,9 @@ export default function GuidedCodingView({ moduleId, onBack }: GuidedCodingViewP
                 };
 
                 setSession(dynamicSession);
-                setCode(dynamicSession.steps[0].scaffold);
                 setMessages([{
-                    role: 'assistant',
-                    content: `Welcome to the guided practice! 🚀\n\nWe'll work on **${mod.title}**.\n\nRead the requirements on the left and begin filling in your code.`,
+                    role: 'ai',
+                    content: `Stuck? Ask me about this task. I can see the code in your editor.`,
                 }]);
             })
             .catch(console.error)
@@ -83,15 +81,14 @@ export default function GuidedCodingView({ moduleId, onBack }: GuidedCodingViewP
 
     if (isLoading || !session) {
         return (
-            <div className="flex-1 flex flex-col items-center justify-center text-muted-foreground h-full min-h-[500px]">
-                <Loader size={32} className="animate-spin mb-4 text-primary" />
-                <p>Loading interactive coding environment...</p>
-                <p className="text-xs opacity-70 mt-2 max-w-sm text-center">Configuring the terminal and loading your AI-generated practice tasks.</p>
-            </div>
+            isLoading
+                ? <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 size={16} className="animate-spin" /> Loading tasks</p>
+                : <p role="alert" className="text-sm text-destructive">Couldn't load the coding tasks. Refresh the page to try again.</p>
         );
     }
 
     const step = session.steps[currentStep];
+    const code = drafts[currentStep] ?? step.scaffold;
 
     const requestHint = () => {
         if (hintLevel < step.hints.length) {
@@ -99,7 +96,7 @@ export default function GuidedCodingView({ moduleId, onBack }: GuidedCodingViewP
             setHintLevel(h => Math.min(h + 1, step.hints.length));
             setMessages(prev => [
                 ...prev,
-                { role: 'assistant', content: `💡 **Hint ${newHintIdx + 1}:**\n\n${step.hints[newHintIdx]}` },
+                { role: 'ai', content: `**Hint ${newHintIdx + 1}:**\n\n${step.hints[newHintIdx]}` },
             ]);
         }
     };
@@ -114,19 +111,18 @@ export default function GuidedCodingView({ moduleId, onBack }: GuidedCodingViewP
             setCompletedSteps(prev => [...new Set([...prev, currentStep])]);
             setMessages(prev => [
                 ...prev,
-                { role: 'assistant', content: result.feedback + `\n\n${currentStep < session.steps.length - 1 ? "Click **Next Step** when you're ready to continue." : "🎉 You've completed all tasks! Excellent work!"}` },
+                { role: 'ai', content: result.feedback + `\n\n${currentStep < session.steps.length - 1 ? "Click **Next task** when you're ready to continue." : "That was the last task."}` },
             ]);
         } else {
             setMessages(prev => [
                 ...prev,
-                { role: 'assistant', content: result.feedback },
+                { role: 'ai', content: result.feedback },
             ]);
         }
     };
 
     const goToStep = (idx: number) => {
         setCurrentStep(idx);
-        setCode(session.steps[idx].scaffold);
         setHintLevel(0);
         setStepPassed(completedSteps.includes(idx));
         setFeedback('');
@@ -138,26 +134,21 @@ export default function GuidedCodingView({ moduleId, onBack }: GuidedCodingViewP
             goToStep(nextIdx);
             setMessages(prev => [
                 ...prev,
-                { role: 'assistant', content: `Great! Moving to **Task ${nextIdx + 1}: ${session.steps[nextIdx].title}**.\n\n${session.steps[nextIdx].description}` },
+                { role: 'ai', content: `Next up: **Task ${nextIdx + 1}: ${session.steps[nextIdx].title}**.\n\n${session.steps[nextIdx].description}` },
             ]);
         }
     };
 
-    const handleSendMessage = async () => {
-        if (!userInput.trim() || isChatting) return;
-        const msg = userInput.trim();
-        setUserInput('');
-
-        const userMsg = { role: 'user', content: msg };
-        setMessages(prev => [...prev, userMsg]);
+    const handleSendMessage = async (msg: string) => {
+        setMessages(prev => [...prev, { role: 'user', content: msg }]);
         setIsChatting(true);
 
         try {
-            const response = await fetch("/api/tutorial-modules/ask-video-question", {
+            const response = await api("/api/tutorial-modules/ask-video-question", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
                 body: JSON.stringify({
-                    videoUrl: moduleUrl,
+                    lessonId: moduleId,
                     question: `I am currently working on a practice task.
 Task: "${step.title}" - ${step.description}
 Requirements: ${step.requirements.join(', ')}
@@ -167,163 +158,90 @@ ${code}
 \`\`\`
 
 User Question: ${msg}`,
-                    chatHistory: messages.map(m => ({
-                        role: m.role === 'assistant' ? 'ai' : 'user',
-                        content: m.content
-                    }))
+                    chatHistory: messages
                 }),
             });
 
-            if (!response.ok) throw new Error("Failed to get answer");
-            const data = await response.json();
-            setMessages(prev => [...prev, { role: 'assistant', content: data.answer }]);
+            const data = await response.json().catch(() => ({}));
+            const content = response.ok ? data.answer : data.details ?? "I couldn't reach the backend. Check that it's running, then ask again.";
+            setMessages(prev => [...prev, { role: 'ai', content }]);
         } catch (error) {
             console.error(error);
-            setMessages(prev => [...prev, { role: 'assistant', content: "Sorry, I'm having trouble connecting to the mentor service. Please try again later." }]);
+            setMessages(prev => [...prev, { role: 'ai', content: "I couldn't reach the backend. Check that it's running, then ask again." }]);
         } finally {
             setIsChatting(false);
         }
     };
 
-    const totalProgress = (completedSteps.length / session.steps.length) * 100;
-    const btnClasses = "inline-flex items-center justify-center whitespace-nowrap rounded-md text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50";
-
     return (
-        <div className="flex flex-col h-full gap-4 fade-in min-h-[500px] w-full max-w-7xl mx-auto pl-4">
-            {/* Header */}
-            <div className="flex items-center justify-between flex-shrink-0">
-                <div className="flex items-center gap-4">
-                    <button
-                        onClick={onBack}
-                        className="p-2 rounded-xl bg-secondary/50 text-muted-foreground hover:bg-secondary hover:text-foreground transition-all flex items-center justify-center border border-border/50 shadow-sm shrink-0"
-                    >
-                        <ChevronLeft size={20} />
-                    </button>
-                    <div>
-                        <h1 className="text-xl font-bold font-display text-foreground">
-                            {session.project}
-                        </h1>
-                        <p className="text-xs mt-0.5 text-muted-foreground">{session.description}</p>
+        <div className="mx-auto grid w-full max-w-[1500px] gap-5 lg:h-full lg:min-h-[640px] lg:grid-cols-[minmax(0,5fr)_minmax(0,8fr)] lg:grid-rows-[minmax(0,auto)_minmax(17rem,1fr)]">
+            <section className="flex min-h-0 flex-col rounded-3xl border border-foreground/10 bg-code/20 p-5 md:p-7">
+                <div className="flex shrink-0 items-center justify-between gap-3">
+                    <div className="flex gap-2" role="group" aria-label="Tasks">
+                        {session.steps.map((s: any, i: number) => (
+                            <button
+                                key={s.id}
+                                type="button"
+                                aria-current={i === currentStep ? 'step' : undefined}
+                                aria-label={`Task ${i + 1}: ${s.title}${completedSteps.includes(i) ? ', done' : ''}`}
+                                title={s.title}
+                                onClick={() => goToStep(i)}
+                                className={`flex h-10 w-10 items-center justify-center rounded-full border-2 font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${i === currentStep ? 'border-code bg-code' : 'border-foreground/25 hover:border-foreground/60'}`}
+                            >
+                                {completedSteps.includes(i) ? <Check size={18} /> : i + 1}
+                            </button>
+                        ))}
                     </div>
+                    <p className="text-sm text-foreground/75">{completedSteps.length} of {session.totalSteps} done</p>
                 </div>
-                <div className="flex items-center gap-4">
-                    <div className="text-xs font-semibold text-muted-foreground">
-                        {completedSteps.length}/{session.totalSteps} tasks
-                    </div>
-                    <div className="w-32 h-2 rounded-full bg-secondary/50 overflow-hidden">
-                        <div className="h-full bg-primary transition-all" style={{ width: `${totalProgress}%` }} />
-                    </div>
+                <div className="mt-5 min-h-0 overflow-y-auto">
+                    <h2 className="font-display text-2xl font-extrabold leading-tight tracking-tight md:text-3xl">{step.title}</h2>
+                    <p className="mt-3 leading-relaxed text-foreground/85">{step.description}</p>
+                    {step.requirements.length > 0 && (
+                        <ul className="mt-3 list-disc space-y-1.5 pl-5 text-foreground/85 marker:text-primary">
+                            {step.requirements.map((r: string, i: number) => <li key={i}>{r}</li>)}
+                        </ul>
+                    )}
                 </div>
-            </div>
+            </section>
 
-            {/* Step navigation */}
-            <div className="flex gap-2 flex-shrink-0 overflow-x-auto pb-2 scrollbar-none">
-                {session.steps.map((s: any, i: number) => (
-                    <button
-                        key={s.id}
-                        onClick={() => goToStep(i)}
-                        className="flex items-center gap-2 px-3 py-2 rounded-xl text-xs font-medium transition-all"
-                        style={{
-                            background: i === currentStep
-                                ? 'hsl(var(--primary) / 0.1)'
-                                : completedSteps.includes(i)
-                                    ? 'rgba(16,185,129,0.1)'
-                                    : 'hsl(var(--secondary) / 0.5)',
-                            border: '1px solid',
-                            borderColor: i === currentStep
-                                ? 'hsl(var(--primary) / 0.3)'
-                                : completedSteps.includes(i)
-                                    ? 'rgba(16,185,129,0.3)'
-                                    : 'var(--border)',
-                            color: i === currentStep
-                                ? 'hsl(var(--primary))'
-                                : completedSteps.includes(i)
-                                    ? '#34d399'
-                                    : 'hsl(var(--muted-foreground))',
-                        }}
-                    >
-                        {completedSteps.includes(i) ? <CheckCircle size={11} /> : <span>{i + 1}</span>}
-                        <span className="truncate max-w-[120px]">{s.title}</span>
-                    </button>
-                ))}
-            </div>
-
-            {/* Main layout */}
-            <div className="flex gap-4 flex-1 min-h-[500px]">
-                {/* Left: Editor */}
-                <div className="flex-1 flex flex-col gap-3 min-w-0">
-                    {/* Step info */}
-                    <div className="bg-secondary/20 border border-border/50 rounded-xl p-4 flex-shrink-0 shadow-sm">
-                        <div className="flex items-start justify-between mb-3">
-                            <div>
-                                <div className="flex items-center gap-2 mb-1">
-                                    <span className="px-2 py-0.5 rounded text-[10px] font-bold uppercase tracking-wider bg-primary/20 text-primary">Task {step.id}</span>
-                                </div>
-                                <h2 className="font-semibold text-foreground text-lg">{step.title}</h2>
-                                <p className="text-sm mt-1 text-muted-foreground">{step.description}</p>
-                            </div>
-                        </div>
-                        <div className="flex flex-wrap gap-2">
-                            {step.requirements.map((r: string, i: number) => (
-                                <div
-                                    key={i}
-                                    className="flex items-center gap-1.5 text-xs px-2 py-1 rounded-lg bg-background border border-border/50 text-muted-foreground"
-                                >
-                                    <div className="w-1.5 h-1.5 rounded-full bg-primary" />
-                                    {r}
-                                </div>
-                            ))}
-                        </div>
-                    </div>
-
-                    {/* Monaco Editor */}
-                    <div className="flex-1 rounded-xl overflow-hidden flex flex-col border border-border/50 shadow-sm pt-4" style={{ backgroundColor: '#1e1e1e' }}>
-                        <div className="flex items-center justify-between px-4 pb-3" style={{ borderBottom: '1px solid rgba(255,255,255,0.1)' }}>
-                            <div className="flex items-center gap-2 opacity-70">
-                                <Code2 size={13} className="text-white" />
-                                <span className="text-xs font-mono text-white">
-                                    {`main.${session.language === 'python' ? 'py' :
-                                        session.language === 'javascript' ? 'js' :
-                                            session.language === 'typescript' ? 'ts' :
-                                                session.language === 'html' ? 'html' :
-                                                    session.language === 'css' ? 'css' : 'code'
-                                        }`}
-                                </span>
-                            </div>
+            <div className="flex min-w-0 flex-col gap-4 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:min-h-0">
+                <div className="flex h-[420px] flex-col overflow-hidden rounded-3xl border border-foreground/10 bg-card lg:h-auto lg:min-h-[240px] lg:flex-1">
+                        <div className="flex shrink-0 items-center justify-between gap-2 border-b border-foreground/10 py-3 pl-6 pr-3">
+                            <span className="font-mono text-xs text-muted-foreground">main.{fileExtensions[session.language] ?? 'txt'}</span>
                             <div className="flex gap-2">
-                                <button
-                                    onClick={requestHint}
-                                    disabled={hintLevel >= step.hints.length}
-                                    className="px-2 py-1 flex items-center gap-1.5 text-xs rounded-md bg-white/5 hover:bg-white/10 text-white/80 transition-colors disabled:opacity-50"
-                                >
-                                    <Lightbulb size={12} style={{ color: '#f59e0b' }} />
-                                    Hint ({hintLevel}/{step.hints.length})
-                                </button>
-                                <button
-                                    onClick={handleSubmit}
-                                    disabled={isEvaluating || stepPassed}
-                                    className="px-3 py-1 flex items-center gap-1.5 text-xs rounded-md bg-primary text-primary-foreground hover:bg-primary/90 transition-colors disabled:opacity-50 font-medium"
-                                >
-                                    {isEvaluating
-                                        ? <><Loader size={11} className="animate-spin" /> Checking...</>
-                                        : stepPassed
-                                            ? <><CheckCircle size={11} /> Passed!</>
-                                            : <><Play size={11} /> Check Step</>
-                                    }
-                                </button>
+                                <Button variant="secondary" size="sm" className="rounded-full px-4" onClick={requestHint} disabled={hintLevel >= step.hints.length}>
+                                    <Lightbulb size={14} /> Hint {hintLevel}/{step.hints.length}
+                                </Button>
+                                <Button size="sm" className="rounded-full px-4" onClick={handleSubmit} disabled={isEvaluating || stepPassed}>
+                                    {isEvaluating ? <Loader2 size={14} className="animate-spin" /> : stepPassed ? <Check size={14} /> : <Play size={14} />}
+                                    {isEvaluating ? 'Checking' : stepPassed ? 'Done' : 'Check'}
+                                </Button>
                             </div>
                         </div>
-                        <div className="flex-1 w-full bg-[#1e1e1e] pt-2 relative">
+                        <div className="min-h-0 flex-1">
                             <Editor
                                 height="100%"
                                 width="100%"
-                                language={session.language || 'javascript'}
+                                language={session.language}
                                 value={code}
-                                onChange={v => { setCode(v || ''); setStepPassed(false); setFeedback(''); }}
-                                theme="vs-dark"
+                                onChange={v => {
+                                    // The editor also fires this when we swap tasks; only real edits count
+                                    if ((v ?? '') === code) return;
+                                    setDrafts(prev => ({ ...prev, [currentStep]: v ?? '' }));
+                                    setStepPassed(false);
+                                    setFeedback('');
+                                }}
+                                theme="devpath"
+                                beforeMount={monaco => monaco.editor.defineTheme('devpath', {
+                                    base: 'vs',
+                                    inherit: true,
+                                    rules: [],
+                                    colors: { 'editor.background': '#ffffff', 'editor.lineHighlightBorder': '#e3e9fb' },
+                                })}
                                 options={{
                                     minimap: { enabled: false },
-                                    fontSize: 13,
+                                    fontSize: 16,
                                     fontFamily: 'JetBrains Mono, monospace',
                                     lineNumbers: 'on',
                                     scrollBeyondLastLine: false,
@@ -334,109 +252,31 @@ User Question: ${msg}`,
                         </div>
                     </div>
 
-                    {/* Feedback */}
                     {feedback && (
-                        <div
-                            className="p-3 rounded-xl text-sm fade-in flex-shrink-0 font-medium"
-                            style={{
-                                background: stepPassed ? 'rgba(16,185,129,0.1)' : 'rgba(244,63,94,0.1)',
-                                border: `1px solid ${stepPassed ? 'rgba(16,185,129,0.3)' : 'rgba(244,63,94,0.3)'}`,
-                                color: stepPassed ? '#34d399' : '#fb7185',
-                            }}
-                        >
+                        <p role="status" className={`shrink-0 rounded-2xl border px-5 py-3 text-sm ${stepPassed ? 'border-success/40 bg-success/10' : 'border-destructive/40 bg-destructive/10'}`}>
                             {feedback}
-                        </div>
+                        </p>
                     )}
 
-                    {/* Navigation */}
-                    <div className="flex justify-between flex-shrink-0 items-center">
-                        <button
-                            onClick={() => currentStep > 0 && goToStep(currentStep - 1)}
-                            disabled={currentStep === 0}
-                            className={`${btnClasses} bg-secondary text-secondary-foreground hover:bg-secondary/80 px-4 py-2 opacity-80 hover:opacity-100 disabled:opacity-30 flex items-center gap-1`}
-                        >
-                            <ChevronLeft size={14} /> Previous
-                        </button>
-                        <button
-                            onClick={handleNextStep}
-                            disabled={!stepPassed || currentStep === session.steps.length - 1}
-                            className={`${btnClasses} bg-primary text-primary-foreground hover:bg-primary/90 px-4 py-2 font-semibold flex items-center gap-1 disabled:opacity-50`}
-                        >
-                            Next Step <ChevronRight size={14} />
-                        </button>
+                    <div className="flex shrink-0 justify-between">
+                        <Button variant="secondary" className="rounded-full pr-5" onClick={() => goToStep(currentStep - 1)} disabled={currentStep === 0}>
+                            <ChevronLeft size={16} /> Previous
+                        </Button>
+                        <Button className="rounded-full pl-5" onClick={handleNextStep} disabled={!stepPassed || currentStep === session.steps.length - 1}>
+                            Next task <ChevronRight size={16} />
+                        </Button>
                     </div>
                 </div>
 
-                {/* Right: AI Chat */}
-                <div className="w-80 flex flex-col flex-shrink-0">
-                    <div className="flex-1 rounded-2xl flex flex-col overflow-hidden bg-card border border-border shadow-md">
-                        {/* Chat header */}
-                        <div className="px-4 py-3 flex items-center gap-3 bg-secondary/30 border-b border-border">
-                            <div className="w-8 h-8 rounded-lg bg-primary flex items-center justify-center">
-                                <MessageSquare size={14} className="text-primary-foreground" />
-                            </div>
-                            <div>
-                                <p className="text-sm font-semibold text-foreground leading-tight">AI Mentor</p>
-                                <p className="text-[10px] text-muted-foreground uppercase tracking-widest font-bold">Socratic Guide</p>
-                            </div>
-                            <div className="ml-auto w-2 h-2 rounded-full bg-green-500 shadow-[0_0_8px_rgba(34,197,94,0.6)] animate-pulse" />
-                        </div>
-
-                        {/* Messages */}
-                        <div className="flex-1 overflow-y-auto p-4 space-y-4">
-                            {messages.map((msg, i) => (
-                                <div key={i} className={`fade-in ${msg.role === 'user' ? 'flex justify-end' : ''}`}>
-                                    <div
-                                        className="max-w-[90%] rounded-2xl p-3.5 text-sm shadow-sm"
-                                        style={{
-                                            background: msg.role === 'assistant' ? 'var(--secondary)' : 'hsl(var(--primary) / 0.15)',
-                                            border: '1px solid',
-                                            borderColor: msg.role === 'assistant' ? 'var(--border)' : 'hsl(var(--primary) / 0.3)',
-                                            color: msg.role === 'assistant' ? 'hsl(var(--foreground))' : 'hsl(var(--primary))',
-                                            whiteSpace: 'pre-wrap',
-                                            lineHeight: 1.6,
-                                        }}
-                                    >
-                                        <div className="prose prose-invert prose-sm max-w-none prose-p:my-1 prose-pre:my-1 prose-code:bg-background/50 prose-code:px-1">
-                                            <ReactMarkdown remarkPlugins={[remarkGfm]}>{msg.content}</ReactMarkdown>
-                                        </div>
-                                    </div>
-                                </div>
-                            ))}
-                            {isChatting && (
-                                <div className="flex justify-start fade-in">
-                                    <div className="max-w-[90%] rounded-2xl p-3.5 text-sm shadow-sm bg-secondary border border-border flex items-center gap-2">
-                                        <Loader2 size={14} className="animate-spin text-primary" />
-                                        <span className="text-muted-foreground animate-pulse">Mentor is thinking...</span>
-                                    </div>
-                                </div>
-                            )}
-                        </div>
-
-                        {/* Input */}
-                        <div className="p-3 border-t border-border bg-secondary/10">
-                            <div className="flex gap-2">
-                                <input
-                                    type="text"
-                                    value={userInput}
-                                    onChange={e => setUserInput(e.target.value)}
-                                    onKeyDown={e => e.key === 'Enter' && handleSendMessage()}
-                                    placeholder={isChatting ? "Mentor is thinking..." : "Need help with this step?"}
-                                    disabled={isChatting}
-                                    className="flex-1 bg-background border border-border/50 rounded-xl px-3 py-2.5 text-sm outline-none focus:ring-1 focus:ring-primary shadow-inner disabled:opacity-50"
-                                />
-                                <button
-                                    onClick={handleSendMessage}
-                                    disabled={isChatting || !userInput.trim()}
-                                    className="bg-primary text-primary-foreground p-2.5 rounded-xl hover:bg-primary/90 transition-colors shadow-sm disabled:opacity-50"
-                                >
-                                    {isChatting ? <Loader2 size={16} className="animate-spin" /> : <Send size={16} />}
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
+            <ChatPanel
+                title="AI mentor"
+                messages={messages}
+                isBusy={isChatting}
+                onSend={handleSendMessage}
+                placeholder="Ask about this task"
+                suggestions={['Explain this task', 'Review my code', 'What should I do next?']}
+                className="h-[28rem] lg:h-auto lg:min-h-0"
+            />
         </div>
     );
 }

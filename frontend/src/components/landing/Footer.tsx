@@ -1,55 +1,23 @@
-const footerLinks = {
-  Product: ["Features", "How It Works", "Pricing", "Changelog"],
-  Resources: ["Documentation", "API Reference", "Blog", "Community"],
-  Company: ["About", "Careers", "Contact", "Press"],
-  Legal: ["Privacy", "Terms", "Security"],
-};
+import { Link } from "react-router-dom";
+import VideoLinkForm from "@/components/VideoLinkForm";
 
-const Footer = () => {
-  return (
-    <footer className="border-t border-border/30 py-16">
-      <div className="max-w-7xl mx-auto px-6">
-        <div className="grid grid-cols-2 md:grid-cols-5 gap-8 mb-12">
-          <div className="col-span-2 md:col-span-1">
-            <div className="font-display font-bold text-lg mb-3">
-              <span className="text-gradient">DevPath</span> AI
-            </div>
-            <p className="text-xs text-muted-foreground leading-relaxed">
-              AI-Powered Learning Architecture for Developers
-            </p>
-          </div>
-
-          {Object.entries(footerLinks).map(([category, links]) => (
-            <div key={category}>
-              <div className="font-display font-semibold text-sm mb-3">{category}</div>
-              <ul className="space-y-2">
-                {links.map((link) => (
-                  <li key={link}>
-                    <a href="#" className="text-xs text-muted-foreground hover:text-foreground transition-colors">
-                      {link}
-                    </a>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
-
-        <div className="border-t border-border/20 pt-6 flex flex-col md:flex-row items-center justify-between gap-4">
-          <p className="text-xs text-muted-foreground">
-            © 2026 DevPath AI. All rights reserved.
-          </p>
-          <div className="flex gap-6">
-            {["GitHub", "Twitter", "Discord"].map((social) => (
-              <a key={social} href="#" className="text-xs text-muted-foreground hover:text-foreground transition-colors">
-                {social}
-              </a>
-            ))}
-          </div>
-        </div>
+const Footer = () => (
+  <footer className="bg-primary text-primary-foreground">
+    <div className="mx-auto max-w-7xl px-5 pb-8 pt-16 md:px-8 md:pt-28">
+      <div className="grid gap-10 lg:grid-cols-2 lg:items-end lg:gap-20">
+        <h2 className="font-display text-5xl font-extrabold leading-[0.95] tracking-[-0.025em] md:text-7xl">Got a tutorial saved for later?</h2>
+        <VideoLinkForm label="Turn it into a lesson now" buttonClass="bg-highlight text-highlight-foreground hover:bg-highlight/85" />
       </div>
-    </footer>
-  );
-};
+      <div className="mt-16 flex flex-wrap items-center justify-between gap-4 border-t border-white/25 pt-6 text-sm text-white/85 md:mt-28">
+        <span className="font-display text-lg font-extrabold tracking-tight text-white">DevPath AI</span>
+        <nav aria-label="Footer" className="flex gap-6">
+          <Link to="/home" className="hover:text-white">Your lessons</Link>
+          <Link to="/privacy" className="hover:text-white">Privacy</Link>
+          <a href="https://github.com/shashank-tandan21/DevPath-AI" className="hover:text-white">GitHub</a>
+        </nav>
+      </div>
+    </div>
+  </footer>
+);
 
 export default Footer;

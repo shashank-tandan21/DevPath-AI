@@ -1,642 +1,349 @@
 import { useState, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { CheckCircle, LayoutDashboard, Settings, User, Plus, ChevronRight, BookOpen, PenTool, Wrench, Sparkles, Network, LogOut, ChevronLeft, Trash2 } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { BookOpen, Code2, FileText, LayoutDashboard, ListChecks, LogOut, Menu, MessageSquare, MoreHorizontal, Network, Plus } from "lucide-react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
+import type { User } from "@/lib/useSession";
+import { LessonCover } from "@/components/LessonCover";
+import NewLesson from "@/components/dashboard/NewLesson";
 import TutorialModules from "@/components/dashboard/TutorialModules";
-import StructuredLessonsDashboard from "@/components/dashboard/StructuredLessonsDashboard";
+import StructuredLessonsDashboard, { hasTasks, type Lesson } from "@/components/dashboard/StructuredLessonsDashboard";
 import QuizView from "@/components/dashboard/QuizView";
 import GuidedCodingView from "@/components/dashboard/GuidedCodingView";
 import ProjectFlowchart from "@/components/dashboard/ProjectFlowchart";
+import { api } from "@/lib/api";
 
-const ProjectItem = ({
-  title,
-  isActive,
-  onClick,
-  onMouseEnter,
-  onMouseLeave,
-  onContextMenu,
-  isRenaming,
-  onRenameSubmit,
-  onDelete
-}: {
-  title: string;
-  isActive: boolean;
-  onClick: () => void;
-  onMouseEnter: (e: React.MouseEvent) => void;
-  onMouseLeave: () => void;
-  onContextMenu: (e: React.MouseEvent) => void;
-  isRenaming?: boolean;
-  onRenameSubmit?: (newName: string) => void;
-  onDelete: (e: React.MouseEvent) => void;
+type LessonTab = "learn" | "quiz" | "code" | "graph" | "ask";
+type Pane = "video" | "quiz" | "code" | "graph";
+
+const lessonTabs: { id: LessonTab; label: string; icon: typeof BookOpen; active: string; glow: string }[] = [
+  { id: "learn", label: "Learn", icon: BookOpen, active: "bg-primary text-primary-foreground", glow: "from-primary/20" },
+  { id: "quiz", label: "Quiz", icon: ListChecks, active: "bg-highlight", glow: "from-highlight/50" },
+  { id: "code", label: "Code", icon: Code2, active: "bg-code", glow: "from-code/40" },
+  { id: "graph", label: "Graph", icon: Network, active: "bg-graph", glow: "from-graph/45" },
+  { id: "ask", label: "Ask AI", icon: MessageSquare, active: "bg-ask", glow: "from-ask/45" },
+];
+
+// Learn and Ask AI share one pane so the video and chat history carry over between them
+const paneFor = (tab: LessonTab): Pane => (tab === "learn" || tab === "ask" ? "video" : tab);
+
+const LessonView = ({ lessonId, lesson, tab, onTabChange }: {
+  lessonId: string;
+  /** Undefined until the lesson list has loaded */
+  lesson?: Lesson;
+  tab: LessonTab;
+  onTabChange: (tab: LessonTab) => void;
 }) => {
-  const [editValue, setEditValue] = useState(title);
+  const pane = paneFor(tab);
+  const tabs = lessonTabs.filter(t => t.id !== "code" || hasTasks(lesson));
+  // Opened panes stay mounted so switching tabs keeps typed code and quiz answers
+  const [opened, setOpened] = useState<Pane[]>([pane]);
 
-  const handleSubmit = () => {
-    if (onRenameSubmit) {
-      onRenameSubmit(editValue);
-    }
-  };
+  useEffect(() => {
+    setOpened(prev => (prev.includes(pane) ? prev : [...prev, pane]));
+  }, [pane]);
 
-  const handleKeyDown = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter') {
-      handleSubmit();
+  const renderPane = (p: Pane) => {
+    switch (p) {
+      case "quiz":
+        return <QuizView moduleId={lessonId} onBack={() => onTabChange("learn")} />;
+      case "code":
+        return <GuidedCodingView moduleId={lessonId} />;
+      case "graph":
+        return <ProjectFlowchart moduleId={lessonId} />;
+      default:
+        return <TutorialModules initialModuleId={lessonId} initialTab={tab === "ask" ? "chat" : "summary"} />;
     }
   };
 
   return (
-    <div className="mb-2">
-      <button
-        onClick={onClick}
-        onMouseEnter={onMouseEnter}
-        onMouseLeave={onMouseLeave}
-        onContextMenu={onContextMenu}
-        className={`relative w-full flex items-center justify-between px-3 py-2 rounded-lg transition-colors group ${isActive
-          ? "bg-secondary/80 text-foreground"
-          : "text-muted-foreground hover:bg-secondary/50 hover:text-foreground"
-          }`}
-      >
-        {isRenaming ? (
-          <input
-            autoFocus
-            className="font-medium text-sm bg-background border border-border/50 rounded px-1.5 py-0.5 outline-none focus:ring-1 focus:ring-primary w-[140px]"
-            value={editValue}
-            onChange={(e) => setEditValue(e.target.value)}
-            onBlur={handleSubmit}
-            onKeyDown={handleKeyDown}
-            onClick={(e) => e.stopPropagation()}
-            title="Rename project"
-            placeholder="Project name"
-          />
-        ) : (
-          <span className="font-medium text-sm truncate">{title}</span>
-        )}
-        <div className="flex items-center gap-1">
-          <button
-            onClick={(e) => {
-              e.stopPropagation();
-              onDelete(e);
-            }}
-            className="opacity-0 group-hover:opacity-100 p-1 rounded-md hover:bg-destructive/10 text-muted-foreground hover:text-destructive transition-all"
-            title="Delete"
-          >
-            <Trash2 size={14} />
-          </button>
-          <ChevronRight size={16} className="group-hover:opacity-0 transition-opacity" />
+    <div className="relative isolate flex h-full flex-col">
+      <div aria-hidden="true" className={`absolute inset-x-0 top-0 -z-10 h-72 bg-gradient-to-b to-transparent ${lessonTabs.find(t => t.id === tab)?.glow}`} />
+      <header className="flex shrink-0 flex-col gap-3 px-4 pt-4 md:px-8 md:pt-6 xl:flex-row xl:items-center xl:justify-between">
+        <h1 className="min-w-0 truncate font-display text-2xl font-extrabold tracking-tight md:text-3xl">{lesson?.title ?? "Lesson"}</h1>
+        <nav aria-label="Lesson sections" className="flex shrink-0 self-stretch rounded-full bg-card p-1 shadow-sm sm:self-start xl:self-auto">
+          {tabs.map(({ id, label, icon: Icon, active }) => (
+            <button
+              key={id}
+              type="button"
+              aria-current={tab === id ? "page" : undefined}
+              onClick={() => onTabChange(id)}
+              className={`flex flex-1 items-center justify-center gap-2 whitespace-nowrap rounded-full px-2 py-2.5 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-4 ${tab === id
+                ? active
+                : "text-foreground/75 hover:text-foreground"
+                }`}
+            >
+              <Icon size={16} className="hidden sm:block" />
+              {label}
+            </button>
+          ))}
+        </nav>
+      </header>
+      {opened.map(p => (
+        <div key={p} className={p === pane ? "min-h-0 flex-1 overflow-y-auto p-4 md:p-8" : "hidden"}>
+          {renderPane(p)}
         </div>
-      </button>
+      ))}
     </div>
   );
 };
 
-const Home = () => {
+const LessonItem = ({ lesson, isActive, onOpen, onRename, onDelete }: {
+  lesson: Lesson;
+  isActive: boolean;
+  onOpen: () => void;
+  onRename: (title: string) => void;
+  onDelete: () => void;
+}) => {
+  const [draft, setDraft] = useState<string | null>(null);
+
+  if (draft !== null) {
+    const commit = () => {
+      onRename(draft.trim());
+      setDraft(null);
+    };
+    return (
+      <input
+        autoFocus
+        aria-label="Lesson name"
+        className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-ring"
+        value={draft}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") commit();
+          if (e.key === "Escape") {
+            e.stopPropagation();
+            setDraft(null);
+          }
+        }}
+      />
+    );
+  }
+
+  return (
+    <div className={`flex items-center rounded-xl transition-colors ${isActive ? "bg-primary/10 text-foreground" : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground"}`}>
+      <button
+        type="button"
+        onClick={onOpen}
+        title={lesson.title}
+        aria-current={isActive ? "page" : undefined}
+        className="flex min-w-0 flex-1 items-center gap-3 rounded-xl p-2 text-left text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      >
+        <span className="h-9 w-14 shrink-0 overflow-hidden rounded-lg bg-secondary">
+          {lesson.source_video_id ? <LessonCover lesson={lesson} /> : <FileText className="mx-auto h-full w-5 text-primary" />}
+        </span>
+        <span className="truncate">{lesson.title}</span>
+      </button>
+      <DropdownMenu>
+        <DropdownMenuTrigger
+          aria-label={`Options for ${lesson.title}`}
+          className="mr-1 rounded p-1.5 hover:bg-background/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <MoreHorizontal size={16} />
+        </DropdownMenuTrigger>
+        {/* Keep focus on the rename field instead of returning it to the menu button */}
+        <DropdownMenuContent align="end" onCloseAutoFocus={(e) => e.preventDefault()}>
+          <DropdownMenuItem onSelect={() => setDraft(lesson.title)}>Rename</DropdownMenuItem>
+          <DropdownMenuItem onSelect={onDelete} className="text-destructive">Delete</DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </div>
+  );
+};
+
+const LAST_LESSON_KEY = "devpath:last-lesson";
+
+const Home = ({ user }: { user: User | null }) => {
   const navigate = useNavigate();
-  const [activeProject, setActiveProject] = useState<string | null>(null);
-  const [hoveredProject, setHoveredProject] = useState<string | null>(null);
-  const [isHoveringSidebar, setIsHoveringSidebar] = useState(false);
-  const [hoveredSidebarProject, setHoveredSidebarProject] = useState<string | null>(null);
-  const [hoveredY, setHoveredY] = useState<number | null>(null);
-  const [activeView, setActiveView] = useState<string>("dashboard"); // 'dashboard', 'tutorial-modules', 'structured-lessons', 'quiz', 'guided-coding'
-  const [activeModuleId, setActiveModuleId] = useState<string | null>(null);
-  const [tutorialTab, setTutorialTab] = useState<'summary' | 'chat'>('summary');
+  const [lessons, setLessons] = useState<Lesson[]>([]);
+  // The address holds what's open, so refresh, links and the Back button all work
+  const [params, setParams] = useSearchParams();
+  const lessonId = params.get("lesson");
+  const newUrl = params.get("new");
+  const view = lessonId ? "lesson" : newUrl !== null ? "new" : "dashboard";
+  const tab = lessonTabs.find(t => t.id === params.get("tab"))?.id ?? "learn";
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [pdf, setPdf] = useState<File | null>(null); // chosen on the dashboard, used on the New lesson page
+  const [status, setStatus] = useState<"loading" | "error" | "ready">("loading");
 
-  // Determine which project to display in the secondary sidebar
-  const displayProject = activeProject || hoveredProject || (isHoveringSidebar ? hoveredSidebarProject : null);
-
-  const handleProjectClick = (title: string) => {
-    if (activeProject === title) {
-      setActiveProject(null);
-    } else {
-      setActiveProject(title);
-
-      // If we're in the lessons tab, automatically switch to tutorial-modules view
-      if (activeTab === 'lessons') {
-        const lesson = lessons.find(l => l.title === title);
-        if (lesson) {
-          setActiveModuleId(lesson.id);
-          setActiveView("tutorial-modules");
-        }
-      }
-    }
-  };
-
-  const [activeTab, setActiveTab] = useState<'lessons' | 'projects'>('lessons');
-  const [lessons, setLessons] = useState<{ id: string, title: string }[]>([]);
-  const [projects, setProjects] = useState<string[]>(["Tic Tac Toe"]);
-  const [contextMenu, setContextMenu] = useState<{ x: number, y: number, title: string } | null>(null);
-  const [renamingProject, setRenamingProject] = useState<string | null>(null); // Track which project is being renamed
-
-  const fetchModules = async () => {
+  const fetchLessons = async () => {
     try {
-      const response = await fetch('/api/tutorial-modules');
-      const data = await response.json();
-      if (Array.isArray(data)) {
-        setLessons(data.map((m: { id: string, title: string }) => ({ id: m.id, title: m.title })));
-      }
+      const response = await api('/api/tutorial-modules');
+      if (!response.ok) throw new Error(`Request failed (${response.status})`);
+      setLessons(await response.json());
+      setStatus("ready");
     } catch (err) {
-      console.error('Failed to fetch modules for sidebar', err);
+      console.error('Failed to fetch lessons', err);
+      setStatus("error");
     }
   };
 
   useEffect(() => {
-    fetchModules();
+    fetchLessons();
   }, []);
 
-  const handleContextMenu = (e: React.MouseEvent, title: string) => {
-    e.preventDefault();
-    setContextMenu({ x: e.clientX, y: e.clientY, title });
+  useEffect(() => {
+    if (lessonId) localStorage.setItem(LAST_LESSON_KEY, lessonId);
+  }, [lessonId]);
+
+  const go = (next: Record<string, string>) => {
+    setParams(next);
+    setMenuOpen(false);
   };
 
-  const handleRenameInitiate = () => {
-    if (!contextMenu) return;
-    setRenamingProject(contextMenu.title);
-    setContextMenu(null);
+  const startNew = (file: File | null = null) => {
+    setPdf(file);
+    go({ new: "" });
   };
 
-  const handleRenameCommit = (oldName: string, newName: string) => {
-    setRenamingProject(null);
-    if (!newName || newName.trim() === "" || newName === oldName) return;
+  const openLesson = (id: string, nextTab: LessonTab = "learn") => go({ lesson: id, tab: nextTab });
 
-    if (activeTab === 'lessons') {
-      if (lessons.some(l => l.title === newName.trim())) return;
-      setLessons(lessons.map(l => l.title === oldName ? { ...l, title: newName.trim() } : l));
-    } else {
-      if (projects.includes(newName.trim())) return;
-      setProjects(projects.map(p => p === oldName ? newName.trim() : p));
+  const renameLesson = async (id: string, title: string) => {
+    const old = lessons.find(l => l.id === id)?.title;
+    if (!title || !old || title === old) return;
+    const show = (name: string) => setLessons(prev => prev.map(l => (l.id === id ? { ...l, title: name } : l)));
+    show(title);
+    try {
+      const res = await api(`/api/tutorial-modules/${id}`, { method: "PATCH", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ title }) });
+      if (!res.ok) throw new Error(`Rename failed (${res.status})`);
+    } catch (err) {
+      console.error(err);
+      show(old);
+      alert("Could not rename the lesson. Please try again.");
     }
-
-    if (activeProject === oldName) setActiveProject(newName.trim());
-    if (hoveredProject === oldName) setHoveredProject(newName.trim());
   };
 
-  const handleDeleteProject = async (titleOverride?: string) => {
-    const titleToDelete = titleOverride || contextMenu?.title;
-    if (!titleToDelete) return;
-
-    if (activeTab === 'lessons') {
-      const lessonToDelete = lessons.find(l => l.title === titleToDelete);
-      if (lessonToDelete) {
-        if (window.confirm(`Are you sure you want to delete "${titleToDelete}"?`)) {
-          try {
-            await fetch(`/api/tutorial-modules/${lessonToDelete.id}`, { method: 'DELETE' });
-            setLessons(lessons.filter(l => l.id !== lessonToDelete.id));
-            if (activeProject === titleToDelete) setActiveProject(null);
-            if (hoveredProject === titleToDelete) setHoveredProject(null);
-          } catch (e) {
-            console.error(e);
-          }
-        }
-      }
-    } else {
-      if (window.confirm(`Are you sure you want to delete "${titleToDelete}"?`)) {
-        setProjects(projects.filter(p => p !== titleToDelete));
-        if (activeProject === titleToDelete) setActiveProject(null);
-        if (hoveredProject === titleToDelete) setHoveredProject(null);
-      }
+  const logOut = async () => {
+    try {
+      const res = await fetch("/api/auth/logout", { method: "POST" });
+      if (!res.ok) throw new Error(`Log out failed (${res.status})`);
+      localStorage.removeItem(LAST_LESSON_KEY);
+      navigate("/");
+    } catch (err) {
+      console.error(err);
+      alert("Could not log you out. Please try again.");
     }
-    setContextMenu(null);
   };
+
+  const deleteLesson = async (lesson: Lesson) => {
+    if (!window.confirm(`Are you sure you want to delete "${lesson.title}"?`)) return;
+    try {
+      const res = await api(`/api/tutorial-modules/${lesson.id}`, { method: 'DELETE' });
+      if (!res.ok) throw new Error(`Delete failed (${res.status})`);
+      setLessons(prev => prev.filter(l => l.id !== lesson.id));
+      if (view === "lesson" && lessonId === lesson.id) go({});
+    } catch (err) {
+      console.error(err);
+      alert("Could not delete the lesson. Please try again.");
+    }
+  };
+
+  const brand = (
+    <button type="button" onClick={() => navigate("/")} className="font-display text-xl font-extrabold tracking-tight">
+      DevPath AI
+    </button>
+  );
+
+  const sidebar = (
+    <div className="flex h-full flex-col">
+      <div className="flex h-20 shrink-0 items-center px-6">{brand}</div>
+      <div className="space-y-1 px-3">
+        <button
+          type="button"
+          onClick={() => go({})}
+          aria-current={view === "dashboard" ? "page" : undefined}
+          className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-colors ${view === "dashboard" ? "bg-primary text-primary-foreground" : "text-muted-foreground hover:bg-foreground/5 hover:text-foreground"}`}
+        >
+          <LayoutDashboard size={18} /> Dashboard
+        </button>
+      </div>
+      <div className="mt-6 flex min-h-0 flex-1 flex-col px-3">
+        <h2 className="px-3 pb-2 text-sm font-semibold text-muted-foreground">Lessons</h2>
+        <div className="min-h-0 space-y-0.5 overflow-y-auto">
+          {lessons.map(lesson => (
+            <LessonItem
+              key={lesson.id}
+              lesson={lesson}
+              isActive={view === "lesson" && lessonId === lesson.id}
+              onOpen={() => openLesson(lesson.id)}
+              onRename={(title) => renameLesson(lesson.id, title)}
+              onDelete={() => deleteLesson(lesson)}
+            />
+          ))}
+        </div>
+        <Button variant="outline" size="sm" onClick={() => startNew()} className="mt-3 h-11 w-full shrink-0 rounded-full border-none bg-highlight font-semibold hover:bg-highlight/80 hover:text-foreground">
+          <Plus size={16} /> New lesson
+        </Button>
+      </div>
+      {user && (
+        <div className="flex items-center gap-3 p-3 pl-5">
+          {user.picture
+            ? <img src={user.picture} alt="" referrerPolicy="no-referrer" className="h-9 w-9 shrink-0 rounded-full" />
+            : <span aria-hidden className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-primary font-semibold text-primary-foreground">{user.name.charAt(0)}</span>}
+          <div className="min-w-0 flex-1 text-sm">
+            <p className="truncate font-semibold">{user.name}</p>
+            <p className="truncate text-muted-foreground" title={user.email}>{user.email}</p>
+          </div>
+          <button type="button" onClick={logOut} aria-label="Log out" title="Log out" className="shrink-0 rounded-lg p-2 text-muted-foreground transition-colors hover:bg-foreground/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+            <LogOut size={18} />
+          </button>
+        </div>
+      )}
+    </div>
+  );
 
   return (
-    <div
-      className="min-h-screen flex bg-background text-foreground relative overflow-hidden"
-      onClick={() => setContextMenu(null)}
-    >
-      {/* Background elements */}
-      <div className="absolute inset-0 grid-pattern opacity-30 pointer-events-none" />
-      <div className="gradient-orb w-[600px] h-[600px] -top-40 -right-40 opacity-15" />
+    <div className="flex h-dvh flex-col overflow-hidden bg-background text-foreground lg:flex-row">
+      <aside className="hidden w-72 shrink-0 lg:block">{sidebar}</aside>
 
-      {/* Primary Vertical Sidebar Navigation */}
-      <aside className="w-64 glass-strong border-r border-border/50 relative z-30 flex flex-col justify-between">
-        <div className="flex flex-col h-full overflow-hidden">
-          {/* Brand */}
-          <div
-            className="h-16 flex-shrink-0 flex items-center px-6 border-b border-border/50 cursor-pointer"
-            onClick={() => navigate("/")}
-          >
-            <span className="font-display font-bold text-xl tracking-tight">
-              <span className="text-gradient">DevPath</span>
-              <span className="text-foreground"> AI</span>
-            </span>
-          </div>
+      <div className="flex h-14 shrink-0 items-center gap-2 px-3 lg:hidden">
+        <Button variant="ghost" size="icon" aria-label="Open menu" onClick={() => setMenuOpen(true)} className="hover:bg-secondary hover:text-foreground">
+          <Menu size={20} />
+        </Button>
+        {brand}
+      </div>
+      <Sheet open={menuOpen} onOpenChange={setMenuOpen}>
+        <SheetContent side="left" className="w-72 border-none bg-background p-0">
+          <SheetTitle className="sr-only">Menu</SheetTitle>
+          <SheetDescription className="sr-only">Dashboard and lessons</SheetDescription>
+          {sidebar}
+        </SheetContent>
+      </Sheet>
 
-          {/* Navigation Menus */}
-          <div className="flex-1 overflow-y-auto px-4 pt-6 pb-6 scrollbar-thin space-y-8">
-            <div className="space-y-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveView("dashboard");
-                  setActiveProject(null);
-                }}
-                className={`w-full flex items-center gap-3 px-4 py-3 rounded-lg transition-colors ${activeView === "dashboard" || activeView === "structured-lessons"
-                  ? "bg-primary/10 text-primary"
-                  : "text-muted-foreground hover:bg-secondary/50 hover:text-foreground"
-                  }`}
-              >
-                <LayoutDashboard size={20} />
-                <span className="font-medium text-sm">Dashboard</span>
-              </button>
-              <button type="button" className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-muted-foreground hover:bg-secondary/50 hover:text-foreground transition-colors">
-                <User size={20} />
-                <span className="font-medium text-sm">Profile</span>
-              </button>
-            </div>
-
-            {/* Sidebar Lists Section */}
-            <div>
-              <div className="mb-4 flex flex-col gap-3">
-                {/* Sliding Toggle */}
-                <div className="flex bg-secondary/30 p-1 rounded-lg relative">
-                  <div
-                    className={`absolute top-1 bottom-1 w-[calc(50%-4px)] bg-secondary rounded-md shadow flex border border-border/50 transition-all duration-300 pointer-events-none ${activeTab === 'lessons' ? 'left-1' : 'left-[calc(50%+0px)]'}`}
-                  />
-                  <button
-                    type="button"
-                    className={`flex-1 text-xs font-semibold py-1.5 text-center relative z-10 transition-colors ${activeTab === 'lessons' ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
-                    onClick={() => setActiveTab('lessons')}
-                  >
-                    Lessons
-                  </button>
-                  <button
-                    type="button"
-                    className={`flex-1 text-xs font-semibold py-1.5 text-center relative z-10 transition-colors ${activeTab === 'projects' ? 'text-foreground' : 'text-muted-foreground hover:text-foreground'}`}
-                    onClick={() => setActiveTab('projects')}
-                  >
-                    Projects
-                  </button>
-                </div>
-
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => {
-                    if (activeTab === 'lessons') {
-                      // For lessons, we typically generate them from YouTube, but if we add manually:
-                      const newName = `Lesson ${lessons.length + 1}`;
-                      setLessons([...lessons, { id: Date.now().toString(), title: newName }]);
-                    } else {
-                      const newName = `Project ${projects.length + 1}`;
-                      setProjects([...projects, newName]);
-                    }
-                  }}
-                  className="w-full border-dashed border-border/60 text-muted-foreground hover:text-foreground flex items-center justify-center gap-2 h-9"
-                >
-                  <Plus size={14} />
-                  Add {activeTab === 'lessons' ? 'Lesson' : 'Project'}
-                </Button>
-              </div>
-
-              <div className="space-y-1">
-                {(activeTab === 'lessons' ? lessons.map(l => l.title) : projects).map((title) => (
-                  <ProjectItem
-                    key={title}
-                    title={title}
-                    isActive={activeProject === title}
-                    onClick={() => handleProjectClick(title)}
-                    onMouseEnter={(e) => {
-                      setHoveredProject(title);
-                      setHoveredSidebarProject(title); // Store this so it persists if we hover the sidebar next
-                      const rect = e.currentTarget.getBoundingClientRect();
-                      setHoveredY(rect.top + rect.height / 2);
-                    }}
-                    onMouseLeave={() => setHoveredProject(null)}
-                    onContextMenu={(e) => handleContextMenu(e, title)}
-                    isRenaming={renamingProject === title}
-                    onRenameSubmit={(newName) => handleRenameCommit(title, newName)}
-                    onDelete={(e) => {
-                      e.stopPropagation();
-                      setContextMenu({ x: e.clientX, y: e.clientY, title });
-                      handleDeleteProject();
-                    }}
-                  />
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Bottom Actions */}
-        <div className="p-4 border-t border-border/50 space-y-1">
-          <button
-            type="button"
-            onClick={() => navigate("/auth")}
-            className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition-colors"
-          >
-            <LogOut size={20} />
-            <span className="font-medium text-sm">Log out</span>
-          </button>
-          <button type="button" className="w-full flex items-center gap-3 px-4 py-3 rounded-lg text-muted-foreground hover:bg-secondary/50 hover:text-foreground transition-colors">
-            <Settings size={20} />
-            <span className="font-medium text-sm">Settings</span>
-          </button>
-        </div>
-      </aside>
-
-      {/* Context Menu */}
-      <AnimatePresence>
-        {contextMenu && (
-          <motion.div
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0, scale: 0.95 }}
-            transition={{ duration: 0.15 }}
-            className="absolute z-50 glass-strong border border-border/50 rounded-xl shadow-2xl py-2 min-w-[160px] flex flex-col"
-            style={{ top: contextMenu.y, left: contextMenu.x }}
-          >
-            <button
-              type="button"
-              onClick={handleRenameInitiate}
-              className="w-full text-left px-4 py-2.5 text-sm font-medium hover:bg-secondary/80 focus:bg-secondary/80 focus:outline-none transition-colors"
-            >
-              Rename
-            </button>
-            <div className="h-px bg-border/50 my-1 mx-2" />
-            <button
-              type="button"
-              onClick={() => handleDeleteProject()}
-              className="w-full text-left px-4 py-2.5 text-sm font-medium text-destructive hover:bg-destructive/10 focus:bg-destructive/10 focus:outline-none transition-colors"
-            >
-              Delete
-            </button>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {/* Secondary Dynamic Sidebar */}
-      <AnimatePresence>
-        {displayProject && (
-          <motion.aside
-            initial={{ width: 0, opacity: 0, x: -16 }}
-            animate={{ width: 256 + 16, opacity: 1, x: 0 }}
-            exit={{ width: 0, opacity: 0, x: -16 }}
-            className="absolute left-64 z-40 flex flex-col h-fit max-h-[85vh] pl-4"
-            style={{ top: hoveredY !== null ? Math.max(16, hoveredY - 150) : 'max(2rem, calc(50% - 40vh))' }}
-            onMouseEnter={() => setIsHoveringSidebar(true)}
-            onMouseLeave={() => {
-              setIsHoveringSidebar(false);
-              setHoveredSidebarProject(null);
-            }}
-          >
-            <div className="glass-strong border border-border/50 rounded-2xl flex flex-col w-64 overflow-hidden whitespace-nowrap shadow-2xl h-full">
-              <div className="h-16 flex-shrink-0 flex items-center justify-between px-6 border-b border-border/50">
-                <div className="flex-1 overflow-hidden pr-2">
-                  <h3 className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground/80 truncate">{displayProject}</h3>
-                </div>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-8 w-8 rounded-full hover:bg-secondary/80 flex-shrink-0"
-                  onClick={() => {
-                    setActiveProject(null);
-                    setHoveredProject(null);
-                  }}
-                >
-                  <ChevronLeft size={16} className="text-muted-foreground" />
-                </Button>
-              </div>
-
-              <div className="flex-1 overflow-y-auto px-4 py-3 space-y-4 scrollbar-none">
-                {activeTab === 'lessons' && (
-                  <>
-                    {/* Learn */}
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-muted-foreground/80 mb-1 px-2 pb-0.5 border-b border-border/30">
-                        <BookOpen size={12} className="text-primary/70" />
-                        Learn
-                      </div>
-                      <div className="flex flex-col space-y-1 pl-1">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            const lesson = lessons.find(l => l.title === displayProject);
-                            if (lesson) setActiveModuleId(lesson.id);
-                            setActiveView("tutorial-modules");
-                            setTutorialTab("summary");
-                          }}
-                          className="w-full text-left px-3 py-2 rounded-md text-xs font-medium text-foreground/80 hover:bg-secondary hover:text-foreground hover:shadow-sm transition-all"
-                        >
-                          Tutorial Modules
-                        </button>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            const lesson = lessons.find(l => l.title === displayProject);
-                            if (lesson) setActiveModuleId(lesson.id);
-                            setActiveView("structured-lessons");
-                          }}
-                          className="w-full text-left px-3 py-2 rounded-md text-xs font-medium text-foreground/80 hover:bg-secondary hover:text-foreground hover:shadow-sm transition-all"
-                        >
-                          Structured Lessons
-                        </button>
-                      </div>
-                    </div>
-
-                    {/* Practice */}
-                    <div className="space-y-1">
-                      <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-muted-foreground/80 mb-1 px-2 pb-0.5 border-b border-border/30">
-                        <PenTool size={12} className="text-accent/70" />
-                        Practice
-                      </div>
-                      <div className="flex flex-col space-y-0.5 pl-1">
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            const lesson = lessons.find(l => l.title === displayProject);
-                            if (lesson) setActiveModuleId(lesson.id);
-                            setActiveView("quiz");
-                          }}
-                          className="w-full text-left px-3 py-1.5 rounded-md text-xs font-medium text-foreground/80 hover:bg-secondary hover:text-foreground hover:shadow-sm transition-all"
-                        >
-                          Quizzes
-                        </button>
-                        <button
-                          type="button"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            const lesson = lessons.find(l => l.title === displayProject);
-                            if (lesson) setActiveModuleId(lesson.id);
-                            setActiveView("guided-coding");
-                          }}
-                          className="w-full text-left px-3 py-1.5 rounded-md text-xs font-medium text-foreground/80 hover:bg-secondary hover:text-foreground hover:shadow-sm transition-all"
-                        >
-                          Coding Tasks
-                        </button>
-                      </div>
-                    </div>
-                  </>
-                )}
-
-                {/* Build */}
-                {activeTab === 'projects' && (
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-muted-foreground/80 mb-1 px-2 pb-0.5 border-b border-border/30">
-                      <Wrench size={12} className="text-green-500/70" />
-                      Build
-                    </div>
-                    <div className="flex flex-col space-y-0.5 pl-1">
-                      <button 
-                        type="button"
-                        onClick={(e) => e.stopPropagation()}
-                        className="w-full text-left px-3 py-1.5 rounded-md text-xs font-medium text-foreground/80 hover:bg-secondary hover:text-foreground hover:shadow-sm transition-all"
-                      >
-                        Project Guide
-                      </button>
-                      <button 
-                        type="button"
-                        onClick={(e) => e.stopPropagation()}
-                        className="w-full text-left px-3 py-1.5 rounded-md text-xs font-medium text-foreground/80 hover:bg-secondary hover:text-foreground hover:shadow-sm transition-all"
-                      >
-                        Build-with-me Coding
-                      </button>
-                    </div>
-                  </div>
-                )}
-
-                {/* AI Mentor */}
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-muted-foreground/80 mb-1 px-2 pb-0.5 border-b border-border/30">
-                    <Sparkles size={12} className="text-purple-500/70" />
-                    AI Mentor
-                  </div>
-                  <div className="flex flex-col space-y-0.5 pl-1">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        const lesson = lessons.find(l => l.title === displayProject);
-                        if (lesson) setActiveModuleId(lesson.id);
-                        setActiveView("tutorial-modules");
-                        setTutorialTab("chat");
-                      }}
-                      className="w-full text-left px-3 py-1.5 rounded-md text-xs font-medium text-foreground/80 hover:bg-secondary hover:text-foreground hover:shadow-sm transition-all"
-                    >
-                      Ask Question
-                    </button>
-                  </div>
-                </div>
-
-                {/* Graph */}
-                <div className="space-y-1">
-                  <div className="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-muted-foreground/80 mb-1 px-2 pb-0.5 border-b border-border/30">
-                    <Network size={12} className="text-orange-500/70" />
-                    Graph
-                  </div>
-                  <div className="flex flex-col space-y-0.5 pl-1">
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        const lesson = lessons.find(l => l.title === displayProject);
-                        if (lesson) setActiveModuleId(lesson.id);
-                        setActiveView("project-flowchart");
-                      }}
-                      className="w-full text-left px-3 py-1.5 rounded-md text-xs font-medium text-foreground/80 hover:bg-secondary hover:text-foreground hover:shadow-sm transition-all"
-                    >
-                      {activeTab === 'projects' ? 'Project Flowchart' : 'Concept Graph'}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </motion.aside>
-        )}
-      </AnimatePresence>
-
-      {/* Main Content Area */}
-      <main
-        className="flex-1 flex flex-col p-8 relative z-10 overflow-y-auto"
-        onClick={() => {
-          setActiveProject(null);
-          setHoveredProject(null);
-        }}
-      >
-        {activeView === "project-flowchart" ? (
-          <ProjectFlowchart moduleId={activeModuleId} />
-        ) : activeView === "tutorial-modules" ? (
-          <TutorialModules
-            onAnalysisComplete={(newId) => {
-              fetchModules(); // Auto-refresh module list
-              if (newId) {
-                setActiveModuleId(newId);
-                // Auto-select the new module in sidebar
-                const newModule = lessons.find(l => l.id === newId);
-                if (newModule) {
-                  setActiveProject(newModule.title);
-                }
-              }
-            }}
-            initialModuleId={activeModuleId}
-            initialTab={tutorialTab}
+      <main className="min-h-0 min-w-0 flex-1 overflow-hidden bg-card lg:my-2 lg:mr-2 lg:rounded-3xl lg:border lg:border-border">
+        {view === "lesson" && lessonId ? (
+          <LessonView
+            key={lessonId}
+            lessonId={lessonId}
+            lesson={lessons.find(l => l.id === lessonId)}
+            tab={tab}
+            onTabChange={(next) => openLesson(lessonId, next)}
           />
-        ) : activeView === "structured-lessons" ? (
-          <StructuredLessonsDashboard
-            onStartQuiz={(id) => {
-              setActiveModuleId(id);
-              setActiveView("quiz");
-            }}
-            onStartCodingTasks={(id) => {
-              setActiveModuleId(id);
-              setActiveView("guided-coding");
-            }}
-            onStartGuidedLearning={(id) => {
-              setActiveModuleId(id);
-              setActiveView("tutorial-modules");
-            }}
-            onBackToVideo={() => setActiveView("tutorial-modules")}
-          />
-        ) : activeView === "coding-tasks-hub" ? (
-          <StructuredLessonsDashboard
-            mode="practice"
-            onStartQuiz={() => { }}
-            onStartCodingTasks={(id) => {
-              setActiveModuleId(id);
-              setActiveView("guided-coding");
-            }}
-            onStartGuidedLearning={() => { }}
-            onBackToVideo={() => setActiveView("tutorial-modules")}
-          />
-        ) : activeView === "quiz" ? (
-          <QuizView moduleId={activeModuleId} onBack={() => setActiveView("tutorial-modules")} />
-        ) : activeView === "guided-coding" ? (
-          <GuidedCodingView moduleId={activeModuleId} onBack={() => setActiveView("coding-tasks-hub")} />
-        ) : activeView === "guided-learning" ? (
-          <div className="flex flex-col h-full fade-in relative">
-            <button
-              type="button"
-              onClick={() => setActiveView("structured-lessons")}
-              className="absolute top-4 left-4 p-2 rounded-xl bg-secondary/50 hover:bg-secondary text-muted-foreground hover:text-foreground transition-all flex items-center justify-center border border-border/50 shadow-sm shrink-0 z-50"
-              title="Back to Dashboard"
-            >
-              <ChevronLeft size={20} />
-            </button>
-            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center max-w-sm mx-auto">
-              <BookOpen size={64} className="text-muted-foreground/30 mb-6" />
-              <h2 className="text-2xl font-bold font-display text-foreground mb-3">Guided Learning</h2>
-              <p className="text-muted-foreground bg-secondary/20 p-6 rounded-2xl border border-border/50 shadow-sm">
-                This guided learning section is currently empty and will be built out in a future update.
-              </p>
-            </div>
-          </div>
         ) : (
-          <StructuredLessonsDashboard
-            onStartQuiz={(id) => {
-              setActiveModuleId(id);
-              setActiveView("quiz");
-            }}
-            onStartCodingTasks={(id) => {
-              setActiveModuleId(id);
-              setActiveView("guided-coding");
-            }}
-            onStartGuidedLearning={(id) => {
-              setActiveModuleId(id);
-              setActiveView("tutorial-modules");
-            }}
-            onBackToVideo={() => setActiveView("tutorial-modules")}
-          />
+          <div className="h-full overflow-y-auto p-4 md:p-8">
+            {view === "new" ? (
+              <NewLesson
+                key={newUrl}
+                initialUrl={newUrl ?? ""}
+                initialFile={newUrl ? null : pdf}
+                onCreated={(id, stillHere) => {
+                  fetchLessons();
+                  if (stillHere) openLesson(id);
+                }}
+              />
+            ) : (
+              <StructuredLessonsDashboard
+                lessons={lessons}
+                status={status}
+                lastLessonId={localStorage.getItem(LAST_LESSON_KEY)}
+                onOpen={openLesson}
+                onDelete={deleteLesson}
+                onPdf={startNew}
+              />
+            )}
+          </div>
         )}
       </main>
     </div>

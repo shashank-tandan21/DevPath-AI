@@ -1,339 +1,285 @@
-import { useState, useCallback, useRef } from "react";
-import { motion } from "framer-motion";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
-  ReactFlow,
-  MiniMap,
-  Controls,
-  Background,
-  useNodesState,
-  useEdgesState,
-  addEdge,
-  Connection,
-  Edge,
-  Node,
-  BackgroundVariant
-} from '@xyflow/react';
-import '@xyflow/react/dist/style.css';
-import { Bot, Send, Settings, Download, Plus, LayoutDashboard, Sun, Moon, MessageSquare, Loader2 } from "lucide-react";
-import { useEffect } from 'react';
+  addEdge, Background, BackgroundVariant, Controls, MiniMap, ReactFlow, useEdgesState, useNodesState,
+  type Connection as NewEdge, type Edge, type ReactFlowInstance,
+} from "@xyflow/react";
+import "@xyflow/react/dist/style.css";
+import { FileText, Loader2, Moon, Plus, Sun } from "lucide-react";
+import { askLesson, type ChatMessage } from "@/lib/askLesson";
+import { layoutGraph, NODE_WIDTH, type GraphNode } from "@/lib/graphLayout";
+import ConceptNode, { GraphContext, type ConceptNodeType, type Connection, type Subtopic } from "./ConceptNode";
+import { api } from "@/lib/api";
 
-const getThemeStyles = (isDark: boolean) => {
-  const baseShadow = isDark ? '0 4px 6px -1px rgb(0 0 0 / 0.6)' : '0 4px 6px -1px rgb(0 0 0 / 0.1)';
+type Kind = "Start" | "Process" | "Display" | "Decision" | "Error" | "End";
 
-  return {
-    Process: {
-      background: isDark ? '#262633' : '#ffffff',
-      color: isDark ? '#f8fafc' : '#333333',
-      borderColor: isDark ? '#47475e' : '#e2e8f0',
-      boxShadow: isDark ? `0 0 8px rgba(71, 71, 94, 0.4), ${baseShadow}` : baseShadow
-    },
-    Start: {
-      background: isDark ? '#065f46' : '#dcfce7',
-      color: isDark ? '#a7f3d0' : '#166534',
-      borderColor: isDark ? '#10b981' : '#86efac',
-      boxShadow: isDark ? `0 0 10px rgba(16, 185, 129, 0.3), ${baseShadow}` : `0 0 8px rgba(34, 197, 94, 0.2), ${baseShadow}`
-    },
-    Display: {
-      background: isDark ? '#1e40af' : '#dbeafe',
-      color: isDark ? '#bfdbfe' : '#1e3a8a',
-      borderColor: isDark ? '#60a5fa' : '#93c5fd',
-      boxShadow: isDark ? `0 0 10px rgba(96, 165, 250, 0.3), ${baseShadow}` : `0 0 8px rgba(59, 130, 246, 0.2), ${baseShadow}`
-    },
-    Decision: {
-      background: isDark ? '#78350f' : '#fef3c7',
-      color: isDark ? '#fde68a' : '#92400e',
-      borderColor: isDark ? '#f59e0b' : '#fcd34d',
-      boxShadow: isDark ? `0 0 10px rgba(245, 158, 11, 0.3), ${baseShadow}` : `0 0 8px rgba(245, 158, 11, 0.2), ${baseShadow}`
-    },
-    Error: {
-      background: isDark ? '#7f1d1d' : '#fee2e2',
-      color: isDark ? '#fecaca' : '#991b1b',
-      borderColor: isDark ? '#ef4444' : '#fca5a5',
-      boxShadow: isDark ? `0 0 10px rgba(239, 68, 68, 0.3), ${baseShadow}` : `0 0 8px rgba(239, 68, 68, 0.2), ${baseShadow}`
-    },
-    End: {
-      background: isDark ? '#334155' : '#f1f5f9',
-      color: isDark ? '#cbd5e1' : '#334155',
-      borderColor: isDark ? '#64748b' : '#cbd5e1',
-      boxShadow: isDark ? `0 0 10px rgba(100, 116, 139, 0.3), ${baseShadow}` : `0 0 8px rgba(100, 116, 139, 0.2), ${baseShadow}`
-    }
-  };
+// Each entry is [background, text, border]
+const palettes: Record<"dark" | "light", Record<Kind, [string, string, string]>> = {
+  dark: {
+    Start: ["#7d8fff", "#14143a", "#7d8fff"],
+    Process: ["#26265c", "#ffffff", "#5e6ad6"],
+    Display: ["#ffd23d", "#14143a", "#ffd23d"],
+    Decision: ["#ff865c", "#14143a", "#ff865c"],
+    Error: ["#ff99cc", "#14143a", "#ff99cc"],
+    End: ["#ffffff", "#14143a", "#ffffff"],
+  },
+  light: {
+    Start: ["#2f4bff", "#ffffff", "#2f4bff"],
+    Process: ["#ffffff", "#14143a", "#8fa5ff"],
+    Display: ["#ffd23d", "#14143a", "#ffd23d"],
+    Decision: ["#ffb59c", "#14143a", "#ff865c"],
+    Error: ["#ffd1e8", "#14143a", "#ff85c0"],
+    End: ["#14143a", "#ffffff", "#14143a"],
+  },
 };
 
-const getBaseNodeStyle = () => ({
-  borderStyle: 'solid',
-  borderWidth: '1px',
-  borderRadius: '8px',
-  fontSize: '12px',
-  fontWeight: '600',
-  padding: '12px 16px',
-  width: 180,
-  textAlign: 'center' as const,
-});
+const legend: { kind: Kind; label: string }[] = [
+  { kind: "Start", label: "Start here" },
+  { kind: "Process", label: "Learn" },
+  { kind: "Decision", label: "Choose" },
+  { kind: "Display", label: "Use it" },
+  { kind: "Error", label: "Common mistakes" },
+  { kind: "End", label: "Finish" },
+];
 
-// Fallback empty states
-const emptyNodes: Node[] = [];
-const emptyEdges: Edge[] = [];
+const nodeTypes = { concept: ConceptNode };
+const DROPDOWN_WIDTH = 340;
+const PREVIEW_WIDTH = 300;
 
-const getEdgeOptions = (isDark: boolean) => ({
-  animated: true,
-  style: { stroke: isDark ? '#64748b' : '#94a3b8', strokeWidth: 2 },
-  labelStyle: { fill: isDark ? '#cbd5e1' : '#475569', fontWeight: 600, fontSize: 10 },
-  labelBgPadding: [4, 4] as [number, number],
-  labelBgBorderRadius: 4,
-  labelBgStyle: { fill: isDark ? '#1e1e24' : '#f8fafc', stroke: isDark ? '#30303a' : '#e2e8f0' },
-});
+type SavedNode = GraphNode & { explanation?: string; subtopics?: Subtopic[]; page?: number; passage?: string };
 
-const initialEdges: Edge[] = [];
+/** The hover card. It sits on the canvas, not in the box, so zooming out doesn't shrink its text. */
+type Preview = { id: string; left: number } & ({ top: number } | { bottom: number });
 
-const ProjectFlowchart = ({ moduleId }: { moduleId: string | null }) => {
-  const [isDarkMode, setIsDarkMode] = useState(true);
-  const [isChatOpen, setIsChatOpen] = useState(false);
-  const [nodes, setNodes, onNodesChange] = useNodesState([]);
-  const [edges, setEdges, onEdgesChange] = useEdgesState([]);
-  const [isLoading, setIsLoading] = useState(false);
-  const [chatInput, setChatInput] = useState("");
-  const reactFlowWrapper = useRef(null);
+const ProjectFlowchart = ({ moduleId }: { moduleId: string }) => {
+  const [isDark, setIsDark] = useState(false);
+  const [nodes, setNodes, onNodesChange] = useNodesState<ConceptNodeType>([]);
+  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge>([]);
+  const [status, setStatus] = useState<"loading" | "missing" | "ready">("loading");
+  const [openId, setOpenId] = useState<string | null>(null);
+  const [loadingId, setLoadingId] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [chats, setChats] = useState<Record<string, ChatMessage[]>>({});
+  const [askingId, setAskingId] = useState<string | null>(null);
+  const [hovered, setHovered] = useState<Preview | null>(null);
+  const canvasRef = useRef<HTMLDivElement>(null);
+  const flowRef = useRef<ReactFlowInstance<ConceptNodeType> | null>(null);
+  const palette = palettes[isDark ? "dark" : "light"];
 
   useEffect(() => {
-    if (!moduleId) {
-      setNodes(emptyNodes);
-      setEdges(emptyEdges);
-      return;
-    }
-
-    setIsLoading(true);
-    fetch(`/api/tutorial-modules/${moduleId}/graph`)
+    setStatus("loading");
+    api(`/api/tutorial-modules/${moduleId}/graph`)
       .then(res => {
-        if (!res.ok) throw new Error("Graph not found");
+        if (!res.ok) throw new Error(`Request failed (${res.status})`);
         return res.json();
       })
-      .then(data => {
-        const theme = getThemeStyles(isDarkMode);
-        const base = getBaseNodeStyle();
-
-        if (!data.nodes || data.nodes.length === 0) {
-          setNodes([{ id: 'error', position: { x: 250, y: 200 }, data: { label: 'No concept graph data available for this module.' }, style: base }]);
-          setEdges([]);
-          return;
-        }
-
-        const formattedNodes = data.nodes.map((n: any, i: number) => ({
-          ...n,
-          id: String(n.id),
-          position: n.position || { x: 250 + (i % 2 * 200), y: 100 + (Math.floor(i / 2) * 150) },
-          style: { ...base, ...theme[n.type as keyof typeof theme] || theme.Process },
-          data: { label: n.label }
-        }));
-
-        setNodes(formattedNodes);
-        setEdges((data.edges || []).map((e: any) => ({
-          ...e,
-          id: String(e.id),
-          source: String(e.source),
-          target: String(e.target),
-          animated: true,
-          style: { stroke: isDarkMode ? '#64748b' : '#94a3b8', strokeWidth: 2 }
+      .then((data: { nodes: SavedNode[]; edges?: Edge[]; chats?: Record<string, ChatMessage[]> }) => {
+        setChats(data.chats ?? {});
+        setNodes(layoutGraph(data.nodes).map(({ id, position, label, type, explanation, subtopics, page, passage }) => ({
+          id, position, type: "concept", width: NODE_WIDTH,
+          data: { label, kind: type in palettes.dark ? type : "Process", explanation, subtopics, page, passage },
         })));
+        setEdges((data.edges ?? []).map(e => ({ id: String(e.id), source: String(e.source), target: String(e.target), label: e.label })));
+        setStatus("ready");
       })
       .catch(err => {
         console.error("Failed to load graph:", err);
-        setNodes([{
-          id: 'error',
-          position: { x: 250, y: 200 },
-          data: { label: 'Failed to generate concept graph. Try analyzing the video again.' },
-          style: { ...getBaseNodeStyle(), ...getThemeStyles(isDarkMode).Error }
-        }]);
-      })
-      .finally(() => setIsLoading(false));
-  }, [moduleId, isDarkMode, setNodes, setEdges]);
+        setStatus("missing");
+      });
+  }, [moduleId, setNodes, setEdges]);
 
-  // Update theme state
-  const toggleTheme = () => {
-    setIsDarkMode(prev => !prev);
-  };
+  // Opens on the first rows at a readable size instead of shrinking the whole graph to fit
+  const showStart = useCallback((flow: ReactFlowInstance<ConceptNodeType>) => {
+    flowRef.current = flow;
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const all = flow.getNodes();
+    const left = Math.min(...all.map(n => n.position.x));
+    const right = Math.max(...all.map(n => n.position.x)) + NODE_WIDTH;
+    const zoom = Math.min(1, Math.max(0.6, (canvas.clientWidth - 48) / (right - left)));
+    const start = all.reduce((a, b) => (b.position.y < a.position.y ? b : a));
+    const fits = (right - left) * zoom <= canvas.clientWidth;
+    const centre = fits ? (left + right) / 2 : start.position.x + NODE_WIDTH / 2;
+    flow.setViewport({ x: canvas.clientWidth / 2 - centre * zoom, y: 72 - start.position.y * zoom, zoom });
+  }, []);
 
-  const onConnect = useCallback(
-    (params: Connection) => setEdges((eds) => addEdge(params, eds)),
-    [setEdges],
+  const explain = useCallback(async (id: string) => {
+    setLoadingId(id);
+    setError(null);
+    try {
+      const res = await api(`/api/tutorial-modules/${moduleId}/graph/${encodeURIComponent(id)}/explain`, { method: "POST" });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(body.details ?? "Couldn't get an explanation. Check that the backend is running.");
+      setNodes(prev => prev.map(n => (n.id === id ? { ...n, data: { ...n.data, ...body } } : n)));
+    } catch (err) {
+      console.error("Failed to explain a concept:", err);
+      setError((err as Error).message);
+    } finally {
+      setLoadingId(prev => (prev === id ? null : prev));
+    }
+  }, [moduleId, setNodes]);
+
+  const ask = useCallback(async (id: string, question: string) => {
+    const history = chats[id] ?? [];
+    setAskingId(id);
+    setChats(prev => ({ ...prev, [id]: [...history, { role: "user", content: question }] }));
+    const answer = await askLesson(moduleId, question, history, id);
+    setChats(prev => ({ ...prev, [id]: [...(prev[id] ?? []), answer] }));
+    setAskingId(null);
+  }, [chats, moduleId]);
+
+  const preview = useCallback((id: string | null, box?: HTMLElement) => {
+    const canvas = canvasRef.current?.getBoundingClientRect();
+    if (!id || !box || !canvas) {
+      setHovered(null);
+      return;
+    }
+    const rect = box.getBoundingClientRect();
+    const centre = rect.left + rect.width / 2 - canvas.left - PREVIEW_WIDTH / 2;
+    const left = Math.max(12, Math.min(centre, canvas.width - PREVIEW_WIDTH - 12));
+    // On whichever side of the box has more room
+    const isAbove = rect.top - canvas.top > canvas.bottom - rect.bottom;
+    setHovered(isAbove ? { id, left, bottom: canvas.bottom - rect.top + 10 } : { id, left, top: rect.bottom - canvas.top + 10 });
+  }, []);
+
+  const onConnect = useCallback((params: NewEdge) => setEdges(prev => addEdge(params, prev)), [setEdges]);
+
+  const toggle = useCallback((id: string) => {
+    setError(null);
+    setHovered(null);
+    if (openId === id) {
+      setOpenId(null);
+      return;
+    }
+    setOpenId(id);
+    const node = nodes.find(n => n.id === id);
+    const canvas = canvasRef.current;
+    if (!node || !canvas) return;
+    // Bring the box to the top of the canvas so its dropdown has room
+    const zoom = Math.min(1, (canvas.clientWidth - 24) / DROPDOWN_WIDTH);
+    flowRef.current?.setViewport(
+      { x: canvas.clientWidth / 2 - (node.position.x + NODE_WIDTH / 2) * zoom, y: 64 - node.position.y * zoom, zoom },
+      { duration: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 350 },
+    );
+    if (!node.data.explanation && !node.data.isOwn && loadingId !== id) explain(id);
+  }, [openId, nodes, loadingId, explain]);
+
+  const connections = useMemo<Connection[]>(() => {
+    const labelOf = new Map(nodes.map(n => [n.id, n.data.label]));
+    return edges.flatMap<Connection>(e => {
+      if (e.target === openId) return [{ id: e.source, label: labelOf.get(e.source) ?? "", direction: "before" }];
+      if (e.source === openId) return [{ id: e.target, label: labelOf.get(e.target) ?? "", direction: "after" }];
+      return [];
+    });
+  }, [nodes, edges, openId]);
+
+  // While a box is open, everything it isn't linked to steps back
+  const styledNodes = useMemo(() => {
+    const near = new Set([openId, ...connections.map(c => c.id)]);
+    return nodes.map(n => ({ ...n, zIndex: n.id === openId ? 1000 : 0, style: { opacity: openId && !near.has(n.id) ? 0.35 : 1, transition: "opacity 200ms" } }));
+  }, [nodes, openId, connections]);
+
+  const styledEdges = useMemo(() => edges.map(e => {
+    const isLinked = openId !== null && (e.source === openId || e.target === openId);
+    return {
+      ...e,
+      animated: isLinked,
+      style: { stroke: isLinked ? palette.Start[0] : isDark ? "#7a83c9" : "#8f9ccc", strokeWidth: isLinked ? 3 : 2, opacity: openId && !isLinked ? 0.25 : 1 },
+      labelStyle: { fill: isDark ? "#dfe3ff" : "#4a4c7a", fontWeight: 500, fontSize: 13, opacity: openId && !isLinked ? 0.25 : 1 },
+      labelBgPadding: [6, 4] as [number, number],
+      labelBgBorderRadius: 4,
+      labelBgStyle: { fill: isDark ? "#14143a" : "#eef4ff" },
+    };
+  }), [edges, openId, isDark, palette]);
+
+  const colours = useCallback((kind: string) => palette[kind as Kind] ?? palette.Process, [palette]);
+  const actions = useMemo(
+    () => ({ lessonId: moduleId, openId, loadingId, error, colours, connections, toggle, explain, chats, askingId, ask, preview }),
+    [moduleId, openId, loadingId, error, colours, connections, toggle, explain, chats, askingId, ask, preview],
   );
 
-  const addNode = () => {
-    const newNode: Node = {
-      id: `new_node_${nodes.length + 1}`,
-      data: { label: 'New Concept' },
-      position: { x: Math.random() * 200 + 100, y: Math.random() * 200 + 100 },
-      style: { ...getBaseNodeStyle(), ...getThemeStyles(isDarkMode).Process }
-    };
-    setNodes((nds) => nds.concat(newNode));
+  if (status === "loading") {
+    return <p className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 size={16} className="animate-spin" /> Loading graph</p>;
+  }
+  if (status === "missing") {
+    return <p className="text-sm text-muted-foreground">There's no concept graph for this lesson.</p>;
+  }
+
+  const addBox = () => {
+    const label = window.prompt("What should the box say?")?.trim();
+    if (!label) return;
+    const lowest = Math.max(...nodes.map(n => n.position.y));
+    setNodes(prev => [...prev, {
+      id: `added_${Date.now()}`, type: "concept", width: NODE_WIDTH,
+      position: { x: nodes[0].position.x + NODE_WIDTH + 60, y: Math.min(lowest, 0) },
+      data: { label, kind: "Process", isOwn: true },
+    }]);
   };
 
-  const containerBg = isDarkMode ? 'bg-[#0f111a]' : 'bg-[#f8fafc]';
-  const controlBg = isDarkMode ? 'bg-[#1e1e24]' : 'bg-white';
-  const controlBorder = isDarkMode ? 'border-[#30303a]' : 'border-slate-200';
-  const controlFill = isDarkMode ? 'fill-slate-300' : 'fill-slate-600';
-  const controlHover = isDarkMode ? '[&>button:hover]:bg-[#2a2a35]' : '[&>button:hover]:bg-slate-50';
-
-  const dotColor = isDarkMode ? '#334155' : '#cbd5e1';
-  const miniMapBg = isDarkMode ? '#1e1e24' : '#ffffff';
-  const miniMapMask = isDarkMode ? 'rgba(15, 17, 26, 0.7)' : 'rgba(248, 250, 252, 0.7)';
-  const miniMapBorder = isDarkMode ? '#30303a' : '#e2e8f0';
-
-  // Floating Header styles
-  const headerBg = isDarkMode ? 'bg-[#1e1e24]/90' : 'bg-white/90';
-  const headerBorder = isDarkMode ? 'border-[#30303a]' : 'border-slate-200';
-  const headerText = isDarkMode ? 'text-slate-200' : 'text-slate-800';
-  const btnHover = isDarkMode ? 'hover:bg-[#2a2a35]' : 'hover:bg-slate-100';
-  const iconColor = isDarkMode ? 'text-slate-300' : 'text-slate-600';
-
-  // Chat panel styles
-  const chatPanelBg = isDarkMode ? 'bg-[#1e1e24]/95' : 'bg-white/95';
-  const chatPanelBorder = isDarkMode ? 'border-[#30303a]' : 'border-slate-200';
-  const chatHeaderBg = isDarkMode ? 'bg-[#18181b]/50' : 'bg-slate-50';
-  const chatBubbleBg = isDarkMode ? 'bg-[#2a2a35]' : 'bg-slate-100';
-  const chatBubbleBorder = isDarkMode ? 'border-[#3c3c4a]' : 'border-slate-200';
-  const chatInputBg = isDarkMode ? 'bg-[#1e1e24]' : 'bg-white';
-  const chatInputBorder = isDarkMode ? 'border-[#30303a]' : 'border-slate-300';
+  const hoveredData = hovered && hovered.id !== openId ? nodes.find(n => n.id === hovered.id)?.data : undefined;
+  const hasPages = nodes.some(n => n.data.page);
+  const usedKinds = legend.filter(({ kind }) => nodes.some(n => n.data.kind === kind));
+  const tool = `flex h-10 items-center gap-2 rounded-full px-4 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${isDark ? "bg-[#26265c] text-white hover:bg-[#34347a]" : "bg-white text-foreground shadow-sm hover:bg-accent"}`;
 
   return (
-    <div className={`w-full h-full flex ${containerBg} rounded-2xl overflow-hidden border border-border/50 shadow-2xl relative transition-colors duration-300`}>
-
-      {/* Canvas Area */}
-      <div className="flex-1 h-full relative" ref={reactFlowWrapper}>
-        <ReactFlow
-          nodes={nodes}
-          edges={edges}
-          colorMode={isDarkMode ? "dark" : "light"}
-          onNodesChange={onNodesChange}
-          onEdgesChange={onEdgesChange}
-          onConnect={onConnect}
-          defaultEdgeOptions={getEdgeOptions(isDarkMode)}
-          fitView
-          attributionPosition="bottom-right"
-        >
-          <Controls className={`${controlBg} ${controlBorder} shadow-sm ${controlFill} [&>button]:${controlBorder} ${controlHover}`} showInteractive={false} />
-          <MiniMap
-            nodeColor={(n) => {
-              if (n.style?.borderColor) return n.style.borderColor as string;
-              return isDarkMode ? '#475569' : '#94a3b8';
-            }}
-            maskColor={miniMapMask}
-            style={{ backgroundColor: miniMapBg, borderColor: miniMapBorder }}
-            className={`border rounded-lg shadow-sm`}
-          />
-          <Background variant={BackgroundVariant.Dots} gap={24} size={2} color={dotColor} />
-          {isLoading && (
-            <div className="absolute inset-0 z-50 flex items-center justify-center bg-background/50 backdrop-blur-sm">
-              <div className="flex flex-col items-center gap-3">
-                <Loader2 className="w-8 h-8 animate-spin text-primary" />
-                <p className="text-sm font-medium">Generating concept graph...</p>
-              </div>
-            </div>
-          )}
-        </ReactFlow>
-
-        {/* Floating Top Header */}
-        <div className="absolute top-4 left-4 right-4 flex justify-between items-center z-10 pointer-events-none">
-          <div className={`${headerBg} backdrop-blur-md px-4 py-2 flex items-center gap-3 rounded-lg shadow-md border ${headerBorder} pointer-events-auto transition-colors`}>
-            <LayoutDashboard size={18} className="text-primary" />
-            <h2 className={`font-semibold text-sm ${headerText}`}>
-              Concept Architecture
-            </h2>
+    <div className="flex h-full min-h-[560px] flex-col gap-4">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-x-6 gap-y-2">
+        <p className="font-medium">{hasPages ? "Each box links to a page of your PDF. Open one to ask questions and find videos." : "Open a box to learn about it, ask questions and find videos."}</p>
+        <ul aria-label="What the colours mean" className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-muted-foreground">
+          {usedKinds.map(({ kind, label }) => (
+            <li key={kind} className="flex items-center gap-2">
+              <span className="h-3.5 w-3.5 rounded-full border-2" style={{ background: palette[kind][0], borderColor: palette[kind][2] }} />
+              {label}
+            </li>
+          ))}
+        </ul>
+      </div>
+      <div ref={canvasRef} className={`relative min-h-0 flex-1 overflow-hidden rounded-3xl border border-foreground/10 ${isDark ? "bg-[#14143a]" : "bg-[#eef4ff]"}`}>
+        <GraphContext.Provider value={actions}>
+          <ReactFlow
+            nodes={styledNodes}
+            edges={styledEdges}
+            nodeTypes={nodeTypes}
+            colorMode={isDark ? "dark" : "light"}
+            onNodesChange={onNodesChange}
+            onEdgesChange={onEdgesChange}
+            onConnect={onConnect}
+            onInit={showStart}
+            onMoveStart={() => setHovered(null)}
+            onNodeDragStart={() => setHovered(null)}
+            onPaneClick={() => setOpenId(null)}
+            nodesFocusable={false}
+            panOnScroll
+            minZoom={0.2}
+            style={{ background: "transparent" }}
+            attributionPosition="bottom-right"
+          >
+            <Controls showInteractive={false} className={openId ? "max-md:!hidden" : ""} />
+            <MiniMap<ConceptNodeType>
+              nodeColor={n => colours(n.data.kind)[2]}
+              maskColor={isDark ? "rgba(20, 20, 58, 0.7)" : "rgba(238, 244, 255, 0.7)"}
+              style={{ backgroundColor: isDark ? "#1d1d4b" : "#ffffff", width: 130, height: 130 }}
+              className="hidden overflow-hidden rounded-xl xl:block"
+            />
+            <Background bgColor="transparent" variant={BackgroundVariant.Dots} gap={28} size={2} color={isDark ? "#34347a" : "#c3d2f7"} />
+          </ReactFlow>
+        </GraphContext.Provider>
+        {hovered && hoveredData && (hoveredData.page || hoveredData.explanation) && (
+          <div
+            role="status"
+            style={{ left: hovered.left, width: PREVIEW_WIDTH, ...("top" in hovered ? { top: hovered.top } : { bottom: hovered.bottom }) }}
+            className="pointer-events-none absolute z-20 rounded-2xl border border-foreground/15 bg-popover p-4 text-popover-foreground shadow-2xl shadow-foreground/20 animate-in fade-in motion-reduce:animate-none"
+          >
+            {hoveredData.page && <p className="flex items-center gap-1.5 text-sm font-semibold text-primary"><FileText size={14} /> Page {hoveredData.page} of your PDF</p>}
+            {hoveredData.explanation && <p className="mt-1.5 line-clamp-6 text-sm leading-relaxed first:mt-0">{hoveredData.explanation}</p>}
           </div>
-          <div className="flex items-center gap-2 pointer-events-auto">
-            <button
-              onClick={addNode}
-              className={`${headerBg} ${btnHover} backdrop-blur-md px-3 py-2 rounded-lg text-sm font-medium ${headerText} shadow-md border ${headerBorder} transition-colors flex items-center gap-2`}
-              title="Add new node to graph"
-            >
-              <Plus size={16} /> Add Box
-            </button>
-            <button 
-              className={`${headerBg} ${btnHover} backdrop-blur-md p-2 rounded-lg ${iconColor} shadow-md border ${headerBorder} transition-colors`}
-              title="Download graph"
-            >
-              <Download size={18} />
-            </button>
-            <button 
-              onClick={toggleTheme} 
-              className={`${headerBg} ${btnHover} backdrop-blur-md p-2 rounded-lg ${iconColor} shadow-md border ${headerBorder} transition-colors`} 
-              aria-label="Toggle Theme"
-              title="Toggle dark/light theme"
-            >
-              {isDarkMode ? <Sun size={18} /> : <Moon size={18} />}
-            </button>
-            <button 
-              className={`${headerBg} ${btnHover} backdrop-blur-md p-2 rounded-lg ${iconColor} shadow-md border ${headerBorder} transition-colors`}
-              title="Settings"
-            >
-              <Settings size={18} />
-            </button>
-            <button
-              onClick={() => setIsChatOpen(!isChatOpen)}
-              className={`${isChatOpen ? 'bg-primary text-white border-primary shadow-lg shadow-primary/20 hover:bg-primary/90' : `${headerBg} ${iconColor} ${headerBorder} ${btnHover} shadow-md`} backdrop-blur-md p-2 rounded-lg transition-all ml-2 flex items-center gap-2`}
-            >
-              <MessageSquare size={18} />
-              <span className="text-sm font-medium pr-1">Ask AI</span>
-            </button>
-          </div>
+        )}
+        <div className="absolute right-3 top-3 z-10 flex gap-2">
+          <button type="button" onClick={addBox} className={tool}><Plus size={16} /> Add box</button>
+          <button type="button" onClick={() => setIsDark(!isDark)} className={tool} aria-label={isDark ? "Use light graph" : "Use dark graph"} title={isDark ? "Use light graph" : "Use dark graph"}>
+            {isDark ? <Sun size={16} /> : <Moon size={16} />}
+          </button>
         </div>
       </div>
-
-      {/* Floating Resizable Side Chat Bar for AI Mentor */}
-      {/* Floating Resizable Side Chat Bar for AI Mentor - Dropdown Mode */}
-      {isChatOpen && (
-        <motion.div
-          initial={{ opacity: 0, y: -20, scale: 0.95 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          drag
-          dragMomentum={false}
-          dragConstraints={reactFlowWrapper}
-          className={`absolute top-16 right-4 z-50 ${chatPanelBg} backdrop-blur-xl shadow-2xl rounded-2xl border ${chatPanelBorder} flex flex-col overflow-hidden pointer-events-auto`}
-          style={{ width: '320px', height: '450px', resize: 'both', minWidth: '280px', minHeight: '300px' }}
-        >
-          {/* Drag Handle Header */}
-          <div className={`h-14 border-b ${chatPanelBorder} flex items-center px-4 gap-3 ${chatHeaderBg} cursor-grab active:cursor-grabbing shrink-0 transition-colors`}>
-            <div className="w-8 h-8 rounded-full bg-primary/20 flex items-center justify-center pointer-events-none">
-              <Bot size={18} className="text-primary" />
-            </div>
-            <div className="pointer-events-none">
-              <h3 className={`font-semibold tracking-tight ${headerText}`}>AI Architect</h3>
-              <p className="text-[10px] text-muted-foreground uppercase tracking-widest font-semibold">Graph Assistant</p>
-            </div>
-          </div>
-
-          <div className="flex-1 overflow-y-auto p-4 space-y-4 text-sm scrollbar-thin scrollbar-thumb-primary/20 scrollbar-track-transparent">
-            <div className={`${chatBubbleBg} p-3 rounded-2xl rounded-tl-sm ${headerText} border ${chatBubbleBorder} leading-relaxed transition-colors`}>
-              I'm your AI Graph Assistant! You can ask me questions about this architecture, or have me analyze the layout.
-              <br /><br />
-              I am now a floating dropdown. You can toggle me from the top right button, resize my window, and drag me around.
-            </div>
-          </div>
-
-          <div className={`p-3 border-t ${chatPanelBorder} ${chatHeaderBg} shrink-0 transition-colors`}>
-            <div className="relative flex items-center">
-              <input
-                value={chatInput}
-                onChange={(e) => setChatInput(e.target.value)}
-                placeholder="Ask about this flow..."
-                className={`w-full ${chatInputBg} ${headerText} border ${chatInputBorder} rounded-xl pl-4 pr-12 py-2.5 text-sm focus:outline-none focus:ring-1 focus:ring-primary/50 transition-all placeholder:text-muted-foreground shadow-sm`}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    setChatInput("");
-                  }
-                }}
-              />
-              <button
-                onClick={() => setChatInput("")}
-                className="absolute right-2 p-1.5 rounded-lg text-primary hover:bg-primary/20 transition-colors"
-                title="Send message"
-              >
-                <Send size={16} className={chatInput.trim() ? "opacity-100" : "opacity-50"} />
-              </button>
-            </div>
-          </div>
-        </motion.div>
-      )}
     </div>
   );
 };

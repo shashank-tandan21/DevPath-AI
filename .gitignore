@@ -4,3 +4,9 @@ dist/
 build/
 .DS_Store
 *.log
+.venv/
+__pycache__/
+.pytest_cache/
+backend/data/uploads/
+backend/data/qdrant/
+backend/.models/

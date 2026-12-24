@@ -1,135 +1,55 @@
-import { motion } from "framer-motion";
-import { ArrowRight, Play } from "lucide-react";
-import { Button } from "@/components/ui/button";
+import { useState } from "react";
+import { BookOpen, Code2, ListChecks, Network } from "lucide-react";
+import VideoLinkForm from "@/components/VideoLinkForm";
+import HeroVideo from "./HeroVideo";
+import Screen from "./Screen";
 
-const FloatingCard = ({ children, className, delay = 0 }: { children: React.ReactNode; className?: string; delay?: number }) => (
-  <motion.div
-    initial={{ opacity: 0, y: 20 }}
-    animate={{ opacity: 1, y: 0 }}
-    transition={{ delay: 0.8 + delay, duration: 0.6 }}
-    className={`glass rounded-xl p-3 text-xs font-mono ${className}`}
-  >
-    {children}
-  </motion.div>
-);
+// The same colours mark these parts inside a lesson
+const parts = [
+  { name: "Read it", detail: "A clear written summary", icon: BookOpen, colour: "bg-primary text-primary-foreground", src: "/screens/learn.webp", alt: "A lesson in DevPath AI, with the video and learning goals above a written summary" },
+  { name: "Test yourself", detail: "A quiz with explanations", icon: ListChecks, colour: "bg-highlight", src: "/screens/quiz.webp", alt: "A quiz question in DevPath AI with four answers to choose from" },
+  { name: "Code it", detail: "Small tasks and an editor", icon: Code2, colour: "bg-code", src: "/screens/code.webp", alt: "A Python coding task in DevPath AI, with the editor and the AI mentor" },
+  { name: "See the big picture", detail: "A map of how ideas connect", icon: Network, colour: "bg-graph", src: "/screens/graph.webp", alt: "A concept graph in DevPath AI showing how the ideas in a lesson connect" },
+];
 
 const HeroSection = () => {
+  const [selected, setSelected] = useState(0);
   return (
-    <section className="relative min-h-screen flex items-center justify-center overflow-hidden pt-16">
-      {/* Background */}
-      <div className="absolute inset-0 grid-pattern opacity-30" />
-      <div className="gradient-orb w-[600px] h-[600px] -top-40 -right-40 opacity-15" />
-      <div className="gradient-orb w-[400px] h-[400px] bottom-20 -left-20 opacity-10" />
-
-      <div className="relative max-w-7xl mx-auto px-6 py-16 md:py-24">
-        <div className="text-center max-w-4xl mx-auto">
-          {/* Badge */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.5 }}
-            className="inline-flex items-center gap-2 glass rounded-full px-4 py-1.5 mb-8"
-          >
-            <span className="w-2 h-2 rounded-full bg-accent animate-pulse-glow" />
-            <span className="text-xs text-muted-foreground">AI-Powered Learning Architecture</span>
-          </motion.div>
-
-          {/* Headline */}
-          <motion.h1
-            initial={{ opacity: 0, y: 30 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.1 }}
-            className="font-display font-bold text-5xl md:text-7xl lg:text-8xl leading-[0.95] tracking-tight mb-6"
-          >
-            Stop Watching.
-            <br />
-            <span className="text-gradient-glow">Start Building.</span>
-          </motion.h1>
-
-          {/* Subheadline */}
-          <motion.p
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.2 }}
-            className="text-lg md:text-xl text-muted-foreground max-w-2xl mx-auto mb-10 leading-relaxed"
-          >
-            DevPath AI transforms passive YouTube tutorials into personalized,
-            interactive developer learning journeys powered by AI.
-          </motion.p>
-
-          {/* Buttons */}
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.6, delay: 0.3 }}
-            className="flex flex-col sm:flex-row items-center justify-center gap-4"
-          >
-            <Button size="lg" className="bg-primary hover:bg-primary/90 text-primary-foreground glow-primary px-8 h-12 text-base">
-              Get Started Free
-              <ArrowRight className="ml-2" size={18} />
-            </Button>
-            <Button size="lg" variant="outline" className="border-border/60 text-foreground hover:bg-secondary h-12 px-8 text-base">
-              <Play className="mr-2" size={16} />
-              Watch Demo
-            </Button>
-          </motion.div>
+    <section className="bg-board">
+      <div className="mx-auto max-w-7xl px-5 pb-16 pt-12 md:px-8 md:pb-24 md:pt-16">
+        <h1 className="font-display text-[clamp(2.85rem,10vw,8.5rem)] font-extrabold leading-[0.9] tracking-[-0.025em]">
+          Stop watching.<br />Start building.
+        </h1>
+        <div className="mt-8 grid gap-8 md:mt-10 lg:grid-cols-2 lg:gap-16">
+          <p className="max-w-xl text-lg leading-relaxed md:text-xl">
+            Paste a YouTube tutorial or upload a PDF. DevPath AI turns it into a lesson with a written summary, a quiz, coding tasks and a map of the ideas.
+          </p>
+          <VideoLinkForm label="Which tutorial are you learning from?" />
         </div>
 
-        {/* Floating Elements */}
-        <div className="relative mt-20 max-w-3xl mx-auto hidden md:block">
-          {/* Main mockup */}
-          <motion.div
-            initial={{ opacity: 0, y: 40 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.5, duration: 0.8 }}
-            className="glass-strong rounded-2xl p-6 glow-primary"
-          >
-            <div className="flex items-center gap-2 mb-4">
-              <div className="w-3 h-3 rounded-full bg-destructive/60" />
-              <div className="w-3 h-3 rounded-full bg-accent/40" />
-              <div className="w-3 h-3 rounded-full bg-primary/40" />
-              <span className="ml-3 text-xs text-muted-foreground font-mono">devpath-ai — learning-pipeline</span>
-            </div>
-
-            {/* Pipeline visualization */}
-            <div className="grid grid-cols-4 gap-3">
-              {[
-                { label: "YouTube Tutorial", icon: "📺", color: "border-destructive/30" },
-                { label: "AI Processing", icon: "🧠", color: "border-primary/50" },
-                { label: "Learning Roadmap", icon: "🗺️", color: "border-accent/50" },
-                { label: "Coding Practice", icon: "💻", color: "border-accent/30" },
-              ].map((step, i) => (
-                <motion.div
-                  key={step.label}
-                  initial={{ opacity: 0, scale: 0.9 }}
-                  animate={{ opacity: 1, scale: 1 }}
-                  transition={{ delay: 0.8 + i * 0.15 }}
-                  className={`rounded-xl border ${step.color} bg-secondary/30 p-4 text-center`}
+        <div className="mt-12 grid gap-6 md:mt-16 lg:grid-cols-[minmax(0,1fr)_minmax(0,2.4fr)] lg:gap-8">
+          <div>
+            <HeroVideo />
+            {/* The line runs from the video through each part it becomes */}
+            <div role="group" aria-label="What a video becomes" className="relative grid grid-cols-2 gap-3 pt-6 before:absolute before:bottom-8 before:left-8 before:top-0 before:hidden before:border-l-4 before:border-dotted before:border-foreground/40 lg:grid-cols-1 lg:before:block">
+              {parts.map(({ name, detail, icon: Icon, colour }, i) => (
+                <button
+                  key={name}
+                  type="button"
+                  aria-pressed={selected === i}
+                  onClick={() => setSelected(i)}
+                  className={`relative flex items-center gap-3 rounded-2xl p-3 text-left transition duration-200 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-ring motion-reduce:transform-none ${selected === i ? "bg-card shadow-lg shadow-foreground/10 lg:translate-x-3" : "hover:bg-card/60 lg:hover:translate-x-1"}`}
                 >
-                  <div className="text-2xl mb-2">{step.icon}</div>
-                  <div className="text-xs text-muted-foreground">{step.label}</div>
-                </motion.div>
+                  <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl ${colour}`}><Icon size={20} /></span>
+                  <span className="min-w-0">
+                    <span className="block font-semibold leading-tight">{name}</span>
+                    <span className="mt-0.5 hidden text-sm text-muted-foreground sm:block">{detail}</span>
+                  </span>
+                </button>
               ))}
             </div>
-
-            {/* Arrow connectors */}
-            <div className="flex justify-around mt-2 text-muted-foreground/30">
-              {[1, 2, 3].map((i) => (
-                <span key={i} className="text-lg">→</span>
-              ))}
-            </div>
-          </motion.div>
-
-          {/* Floating cards */}
-          <FloatingCard className="absolute -left-16 top-8 animate-float" delay={0.2}>
-            <span className="text-accent">def</span> learn(topic):
-          </FloatingCard>
-          <FloatingCard className="absolute -right-12 top-16 animate-float-slow" delay={0.4}>
-            <span className="text-primary">✓</span> 12 concepts mastered
-          </FloatingCard>
-          <FloatingCard className="absolute -right-8 bottom-4 animate-float" delay={0.6}>
-            <span className="text-accent">⚡</span> 95% skill score
-          </FloatingCard>
+          </div>
+          <Screen key={selected} src={parts[selected].src} alt={parts[selected].alt} eager className="animate-in fade-in slide-in-from-right-4 duration-300 motion-reduce:animate-none" />
         </div>
       </div>
     </section>

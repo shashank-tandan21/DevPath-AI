@@ -10,7 +10,7 @@ http://localhost:5000/api
 
 ## Authentication
 
-Currently, the API does not require authentication. All endpoints are publicly accessible.
+People sign in with Google, and a cookie keeps them signed in. Without Google keys in `backend/.env` the API runs without sign-in, which is only meant for your own computer.
 
 ---
 
@@ -19,6 +19,16 @@ Currently, the API does not require authentication. All endpoints are publicly a
 ### 1. Analyze YouTube Video
 
 Analyzes a YouTube video and extracts learning content using AI.
+
+**PDFs:** `POST /tutorial-modules/analyze-pdf` takes a form upload named `file` (up to 25 MB) and answers in the same format. `GET /tutorial-modules/:id/pdf` returns the file. Each concept in the graph can have a `page` (counted from 1) and the `passage` on it that matched.
+
+**Concepts:** `POST /tutorial-modules/:id/graph/:nodeId/explain` returns `{ explanation, subtopics }`. `GET /tutorial-modules/:id/videos?concept=...` returns `{ hindi, english }` lists of YouTube videos.
+
+**Sign-in:** when Google is set up, every address below `/tutorial-modules` answers `401` until the person signs in at `GET /auth/google/login`. After Google, the browser signs in to Firebase and sends the ID token to `POST /auth/firebase`. The backend verifies it with the Firebase Admin SDK and only then sets the session cookie. `GET /auth/me` says who is signed in, and `POST /auth/logout` signs out. Lessons, scores and chats belong to the signed-in person. Going over a daily limit answers `429`.
+
+**Renaming:** `PATCH /tutorial-modules/:id` with `{ "title": "..." }`.
+
+**Questions:** `POST /tutorial-modules/ask-video-question` also takes `lessonId` instead of `videoUrl`, and `nodeId` to ask about one concept in simple words. The answer comes with `pages`, the PDF pages it was based on (empty for videos).
 
 **Endpoint:** `POST /tutorial-modules/analyze-video`
 
@@ -509,7 +519,7 @@ try {
 
 ### 3. Loading States
 Show loading indicators for long-running operations:
-- Video analysis: 10-30 seconds
+- Video and PDF analysis: a minute or more, since it takes 6 or more AI requests. Send `Accept: application/x-ndjson` to get each step as it happens
 - Quiz generation: Included in video analysis
 - AI chat: 2-5 seconds
 

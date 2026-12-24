@@ -1,54 +1,60 @@
-@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@300;400;500;600&family=JetBrains+Mono:wght@400;500&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600..800&family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 @layer base {
   :root {
-    --background: 230 25% 7%;
-    --foreground: 210 40% 96%;
+    --background: 222 100% 97%;
+    --foreground: 240 49% 15%;
 
-    --card: 230 20% 10%;
-    --card-foreground: 210 40% 96%;
+    --card: 0 0% 100%;
+    --card-foreground: 240 49% 15%;
 
-    --popover: 230 20% 10%;
-    --popover-foreground: 210 40% 96%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 240 49% 15%;
 
-    --primary: 252 80% 65%;
+    --primary: 232 100% 59%;
     --primary-foreground: 0 0% 100%;
 
-    --secondary: 230 15% 15%;
-    --secondary-foreground: 210 40% 90%;
+    --secondary: 222 80% 93%;
+    --secondary-foreground: 240 49% 15%;
 
-    --muted: 230 15% 14%;
-    --muted-foreground: 215 15% 55%;
+    --muted: 222 70% 94%;
+    --muted-foreground: 236 18% 40%;
 
-    --accent: 192 95% 55%;
-    --accent-foreground: 230 25% 7%;
+    --accent: 222 90% 91%;
+    --accent-foreground: 240 49% 15%;
 
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
+    --warning: 30 95% 45%;
 
-    --border: 230 15% 18%;
-    --input: 230 15% 18%;
-    --ring: 252 80% 65%;
+    /* Sky for large surfaces. Learn is primary and Quiz is highlight; the other parts of a lesson have their own colours below. */
+    --board: 216 100% 86%;
+    --highlight: 46 100% 62%;
+    --highlight-foreground: 240 49% 15%;
+
+    --code: 14 100% 68%;
+    --graph: 191 90% 64%;
+    --ask: 330 100% 80%;
+    --success: 158 85% 26%;
+
+    --destructive: 6 76% 44%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 224 45% 88%;
+    --input: 226 35% 72%;
+    --ring: 232 100% 59%;
 
     --radius: 0.75rem;
 
-    --gradient-primary: linear-gradient(135deg, hsl(252, 80%, 65%), hsl(192, 95%, 55%));
-    --gradient-glow: linear-gradient(135deg, hsl(252, 80%, 65%) 0%, hsl(280, 80%, 60%) 50%, hsl(192, 95%, 55%) 100%);
-    --gradient-surface: linear-gradient(135deg, hsl(230, 20%, 12%), hsl(230, 20%, 8%));
-    --shadow-glow: 0 0 60px -12px hsl(252, 80%, 65% / 0.4);
-    --shadow-accent: 0 0 40px -8px hsl(192, 95%, 55% / 0.3);
-
-    --sidebar-background: 230 20% 10%;
-    --sidebar-foreground: 210 40% 96%;
-    --sidebar-primary: 252 80% 65%;
+    --sidebar-background: 222 100% 97%;
+    --sidebar-foreground: 240 49% 15%;
+    --sidebar-primary: 232 100% 59%;
     --sidebar-primary-foreground: 0 0% 100%;
-    --sidebar-accent: 230 15% 15%;
-    --sidebar-accent-foreground: 210 40% 96%;
-    --sidebar-border: 230 15% 18%;
-    --sidebar-ring: 252 80% 65%;
+    --sidebar-accent: 222 90% 91%;
+    --sidebar-accent-foreground: 240 49% 15%;
+    --sidebar-border: 224 45% 88%;
+    --sidebar-ring: 232 100% 59%;
   }
 }
 
@@ -59,16 +65,6 @@
 
   body {
     @apply bg-background text-foreground font-sans antialiased;
-    font-family: 'Inter', sans-serif;
-  }
-
-  h1,
-  h2,
-  h3,
-  h4,
-  h5,
-  h6 {
-    font-family: 'Space Grotesk', sans-serif;
   }
 
   code,
@@ -78,46 +74,6 @@
 
   html {
     scroll-behavior: smooth;
-  }
-}
-
-@layer utilities {
-  .text-gradient {
-    @apply bg-clip-text text-transparent;
-    background-image: var(--gradient-primary);
-  }
-
-  .text-gradient-glow {
-    @apply bg-clip-text text-transparent;
-    background-image: var(--gradient-glow);
-  }
-
-  .glass {
-    @apply bg-card/40 backdrop-blur-xl border border-border/50;
-  }
-
-  .glass-strong {
-    @apply bg-card/60 backdrop-blur-2xl border border-border/60;
-  }
-
-  .glow-primary {
-    box-shadow: var(--shadow-glow);
-  }
-
-  .glow-accent {
-    box-shadow: var(--shadow-accent);
-  }
-
-  .grid-pattern {
-    background-image:
-      linear-gradient(hsl(230, 15%, 15% / 0.5) 1px, transparent 1px),
-      linear-gradient(90deg, hsl(230, 15%, 15% / 0.5) 1px, transparent 1px);
-    background-size: 60px 60px;
-  }
-
-  .gradient-orb {
-    @apply absolute rounded-full blur-3xl opacity-20 pointer-events-none;
-    background: var(--gradient-glow);
   }
 }
 
